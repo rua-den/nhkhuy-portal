@@ -4,10 +4,14 @@ const {openDatabase}=require('./db/database');
 const {importLegacyServices}=require('./db/import-legacy-services');
 const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
+const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
 const DB_PATH=path.resolve(process.env.PORTAL_DB_PATH||path.join(DATA_DIR,'portal.sqlite'));
 const PUBLIC=path.join(ROOT,'public'),PORT=Number(process.env.PORT||4189),HOST=process.env.HOST||'127.0.0.1';
 const DOMAIN=process.env.BASE_DOMAIN||'nhkhuy.run.place',MAX_BODY=32*1024;
+let PLAYROOM_SERVICE=null;
+try{PLAYROOM_SERVICE=configuredPlayroomService(process.env.PLAYROOM_PUBLIC_URL,DOMAIN)}
+catch{console.warn('Ignoring invalid PLAYROOM_PUBLIC_URL; Playroom card disabled.');}
 process.umask(0o077);
 const db=openDatabase(DB_PATH);
 const legacyPath=fs.existsSync(path.join(DATA_DIR,'services.json'))?path.join(DATA_DIR,'services.json'):path.join(ROOT,'config','services.json');
@@ -18,7 +22,12 @@ function send(res,status,value,type='application/json; charset=utf-8',extra={}){
 async function body(req){let raw='',size=0;for await(const chunk of req){size+=chunk.length;if(size>MAX_BODY)throw Object.assign(new Error('Request body too large.'),{status:413});raw+=chunk.toString('utf8')}if(!raw)return {};let value;try{value=JSON.parse(raw)}catch{throw Object.assign(new Error('Invalid JSON body.'),{status:400})}if(!value||typeof value!=='object'||Array.isArray(value))throw Object.assign(new Error('JSON body must be an object.'),{status:400});return value}
 function sameOrigin(req){const origin=req.headers.origin;if(!origin)return true;try{const parsed=new URL(origin),forwarded=req.headers['x-forwarded-proto'],protocol=forwarded?forwarded.toString().split(',').at(-1).trim():(req.socket.encrypted?'https':'http');return parsed.host===req.headers.host&&parsed.protocol===protocol+':'}catch{return false}}
 function csrf(req,user){return sameOrigin(req)&&auth.csrfValid(user,req.headers['x-csrf-token'])}
-function listServices(){return db.prepare('SELECT metadata_json FROM services WHERE enabled=1 ORDER BY name COLLATE NOCASE').all().map(row=>JSON.parse(row.metadata_json)).map(({id,name,description,url,category,icon})=>({id,name,description,url,category,icon}))}
+function listServices(){
+ const rows=db.prepare('SELECT metadata_json,enabled FROM services ORDER BY name COLLATE NOCASE').all();
+ const services=rows.filter(row=>row.enabled).map(row=>JSON.parse(row.metadata_json));
+ const occupiedIds=rows.map(row=>JSON.parse(row.metadata_json).id);
+ return withOptionalPlayroom(services,PLAYROOM_SERVICE,occupiedIds).map(({id,name,description,url,category,icon})=>({id,name,description,url,category,icon}));
+}
 function allServices(){return db.prepare('SELECT metadata_json,enabled FROM services ORDER BY name COLLATE NOCASE').all().map(row=>({...JSON.parse(row.metadata_json),enabled:Boolean(row.enabled)}))}
 function audit(user,action,targetId,targetType='service'){db.prepare('INSERT INTO audit_events(actor_user_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?)').run(user.id,action,targetType,targetId||null,new Date().toISOString())}
 function safeId(s){return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(s)}
