@@ -17,4 +17,15 @@ def create_app():
     app = create_live_local_app(data, frontend_dist=frontend)
     app.state.secure_cookies = True
     app.state.allowed_hosts = {HOST, "127.0.0.1"}
+
+    @app.middleware("http")
+    async def protect_browser(request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     return app

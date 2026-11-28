@@ -62,8 +62,15 @@ def main():
                     raise RuntimeError("Playroom readiness timeout")
 
                 forwarded = {"Host": HOST, "X-Forwarded-Proto": "https"}
-                assert request(port, "GET", "/", forwarded)[0] == 200
-                assert request(port, "GET", "/api/auth/me", forwarded)[0] == 401
+                status, headers, _ = request(port, "GET", "/", forwarded)
+                assert status == 200
+                headers = {name.lower(): value for name, value in headers}
+                assert headers["content-security-policy"] == "frame-ancestors 'none'"
+                assert headers["x-frame-options"] == "DENY"
+                assert headers["x-content-type-options"] == "nosniff"
+                status, headers, _ = request(port, "GET", "/api/auth/me", forwarded)
+                assert status == 401
+                assert dict(headers).get("cache-control") == "no-store"
                 assert request(port, "GET", "/", {"Host": "wrong.example"})[0] == 400
                 assert request(port, "GET", "/api/not-a-route", forwarded)[0] == 404
                 login = json.dumps({"email": EMAIL, "password": PASSWORD})
