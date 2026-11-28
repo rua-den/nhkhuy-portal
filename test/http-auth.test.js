@@ -6,7 +6,7 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'portal-http-auth-')),port=await freePort();let db,child,logs='';
  try{
   db=openDatabase(path.join(directory,'portal.sqlite'));await createAuth(db,{secureCookies:false}).bootstrap('owner','integration-password-123');db.close();db=null;
-  child=spawn(process.execPath,['src/server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PORTAL_DATA_DIR:directory,PORTAL_COOKIE_SECURE:'false'},stdio:['ignore','pipe','pipe']});
+  child=spawn(process.execPath,['src/server.js'],{cwd:path.resolve(__dirname,'..'),env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PORTAL_DATA_DIR:directory,PORTAL_COOKIE_SECURE:'false',BASE_DOMAIN:'nhkhuy.run.place',PLAYROOM_PUBLIC_URL:'https://playroom.nhkhuy.run.place'},stdio:['ignore','pipe','pipe']});
   child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);
   const base='http://127.0.0.1:'+port;let ready=false;
   for(let i=0;i<50;i++){if(child.exitCode!==null)throw new Error('Portal exited: '+logs);try{const r=await fetch(base+'/api/health');if(r.ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
@@ -25,6 +25,11 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];assert.match(login.headers.get('set-cookie'),/HttpOnly/);assert.match(login.headers.get('set-cookie'),/SameSite=Lax/);
   const me=await fetch(base+'/api/auth/me',{headers:{cookie}});assert.equal(me.status,200);const session=await me.json();assert.equal(session.user.username,'owner');
   const pageAllowed=await fetch(base+'/',{headers:{cookie},redirect:'manual'});assert.equal(pageAllowed.status,200);
+  const ownerServices=await fetch(base+'/api/services',{headers:{cookie}});
+  assert.equal(ownerServices.status,200);
+  const playroom=(await ownerServices.json()).filter(service=>service.id==='playroom');
+  assert.equal(playroom.length,1);
+  assert.equal(playroom[0].url,'https://playroom.nhkhuy.run.place');
   const ttReqPage=await fetch(base+'/tt-req/',{headers:{cookie}});assert.equal(ttReqPage.status,200);assert.match(await ttReqPage.text(),/WORKBENCH/);
   const ttReqAsset=await fetch(base+'/tt-req/app.js',{headers:{cookie}});assert.equal(ttReqAsset.status,200);
   const ttReqJobsDenied=await fetch(base+'/api/tt-req/jobs',{headers:{cookie,origin:'https://attacker.invalid'}});assert.equal(ttReqJobsDenied.status,403);
