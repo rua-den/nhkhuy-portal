@@ -1,0 +1,33 @@
+name: Playroom integration smoke
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/playroom/**'
+      - '.github/workflows/playroom-deployment-smoke.yml'
+  push:
+    branches: [dot/playroom-portal]
+permissions:
+  contents: read
+jobs:
+  staging-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - name: Stage pinned Playroom (no deployment)
+        run: bash -n deploy/playroom/prepare-release.sh && bash deploy/playroom/prepare-release.sh "$RUNNER_TEMP/playroom"
+      - name: Smoke-test built app and authentication
+        run: |
+          cp deploy/playroom/smoke.py "$RUNNER_TEMP/playroom/portal_smoke.py"
+          cd "$RUNNER_TEMP/playroom"
+          .venv/bin/python portal_smoke.py

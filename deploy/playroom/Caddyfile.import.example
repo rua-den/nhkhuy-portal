@@ -1,0 +1,4 @@
+# Opt-in site block. Check VPS ports, DNS and existing routes before importing.
+playroom.nhkhuy.run.place {
+    reverse_proxy 127.0.0.1:4190
+}
