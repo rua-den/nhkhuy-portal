@@ -45,6 +45,8 @@ PORTAL_COOKIE_SECURE=false node src/server.js
 
 Open `http://127.0.0.1:4189/login.html`. All portal pages and service data require an owner session; only login assets and health/auth bootstrap endpoints are public. Create the owner account once with `npm run admin:bootstrap -- owner`, then sign in at `/login.html`. For local HTTP only, set `PORTAL_COOKIE_SECURE=false`; never disable Secure cookies in production.
 
+After signing in, Home links to Clip Studio, TT Request, Video Embed, and Admin Console. Clip Studio turns Vietnamese template prompts into editable vertical 2D clips and exports in the browser without an API key or a server render process. See [the Clip Studio web guide](docs/clip-studio-web.md).
+
 On the VPS, bootstrap against the shared database as the service user (after a verified staging deployment): `sudo -u nhkhuy-portal env PORTAL_DATA_DIR=/opt/nhkhuy-portal/shared/data node /opt/nhkhuy-portal/current/src/cli/bootstrap-admin.js owner`. The password is entered interactively and is not placed in shell history.
 
 The admin API requires an authenticated session cookie. State-changing requests also require the CSRF token returned by `/api/auth/me` in the `X-CSRF-Token` header. No bearer token is exposed to browser code.
