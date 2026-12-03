@@ -74,7 +74,7 @@ function cleanPlan(saved) {
  if(!plain(saved.scenePack))throw err();
  const pack=validate(saved.scenePack.pack),storyId=slug(saved.scenePack.storyId);
  if(!pack.stories.some(s=>s.id===storyId))throw err();
- return {...plan,scenePack:{pack,storyId}};
+ return {...plan,scenePack:{pack,storyId},...(saved.visualStyle==='retro-cel'?{visualStyle:'retro-cel'}:{})};
 }
 const api={acts,validate,select,cleanPlan};
 if(typeof module==='object'&&module.exports)module.exports=api;

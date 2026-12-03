@@ -3,7 +3,8 @@
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const lunar=require('../public/clip-studio/packs/cung-trang.json');
-const testMoon=process.env.CLIP_SMOKE_MOON==='1';
+const testVoice=process.env.CLIP_SMOKE_VOICE==='1';
+const testMoon=testVoice||process.env.CLIP_SMOKE_MOON==='1';
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -15,7 +16,7 @@ async function main(){
  await mkdir(out,{recursive:true});
  const browser=await chromium.launch({
   ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),
-  args:['--disable-background-timer-throttling','--disable-backgrounding-occluded-windows']
+  args:['--disable-background-timer-throttling','--disable-backgrounding-occluded-windows',...(testVoice?['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']:[])]
  });
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
@@ -70,6 +71,11 @@ async function main(){
    await page.locator('#plan').click();
    assert.match(await page.locator('#status').textContent(),/Đã dựng 5 cảnh từ mẫu/);
   }
+  if(testVoice){
+   const original=await page.locator('canvas').screenshot();
+   await page.locator('#visualStyle').selectOption('retro-cel');
+   assert.notEqual(hash(original),hash(await page.locator('canvas').screenshot()));
+  }
   const seek=page.locator('#seek');
   const setTime=async t=>seek.evaluate((slider,value)=>{slider.value=String(value);slider.dispatchEvent(new Event('input'));},t);
   const stages=[];
@@ -86,7 +92,7 @@ async function main(){
   assert.notEqual(hash(motion1),hash(await page.locator('canvas').screenshot()));
   await page.getByText('Chỉnh trước khi xuất',{exact:true}).click();
   await page.getByText('Nhãn cảnh, lời thoại và đoạn kết',{exact:true}).click();
-  await page.getByLabel('Thoại cảnh 4',{exact:true}).fill(testMoon?'Chị Hằng ơi, tụi em đến rồi!':'Đã dọn log cũ.');
+  if(!testVoice)await page.getByLabel('Thoại cảnh 4',{exact:true}).fill(testMoon?'Chị Hằng ơi, tụi em đến rồi!':'Đã dọn log cũ.');
   const [json]=await Promise.all([page.waitForEvent('download'),page.locator('#savePlan').click()]);
   const saved=path.join(out,'plan.json');await json.saveAs(saved);
   if(testMoon){
@@ -102,9 +108,27 @@ async function main(){
   await page.locator('#export').click();
   await page.locator('#cancelExport').click();
   await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('Đã hủy'));
-  // Export once for real, with the edited plan restored above.
+  // Export once for real, with the plan restored above.
+  if(testVoice){
+   assert.equal(await page.locator('#visualStyle').inputValue(),'retro-cel');
+   await page.getByText('Lồng tiếng Việt',{exact:true}).click();
+   await page.getByRole('button',{name:'Thu mic câu 1',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đang thu câu 1'));
+   await page.waitForTimeout(800);
+   await page.getByRole('button',{name:'Dừng thu câu 1',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đã gắn 1 câu'));
+   await page.getByRole('button',{name:'Bỏ tiếng',exact:true}).click();
+   const samples=path.join(__dirname,'../public/clip-studio/voices');
+   await page.locator('#loadVoices').setInputFiles({
+    name:'01.ogg',mimeType:'audio/ogg',buffer:await require('node:fs/promises').readFile(path.join(samples,'moon-01.ogg'))
+   });
+   await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đã gắn 1 câu'));
+   await page.getByRole('button',{name:'Nạp thoại mẫu Cung Trăng'}).click();
+   await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đã gắn 5 câu'));
+  }
   await page.locator('#export').click();
   await page.locator('#download').waitFor({state:'visible',timeout:45000});
+  if(testVoice)assert.match(await page.locator('#exportStatus').textContent(),/có 5 câu thoại/);
   const [video]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
   assert.match(video.suggestedFilename(),/\.(mp4|webm)$/);
   const file=path.join(out,video.suggestedFilename());

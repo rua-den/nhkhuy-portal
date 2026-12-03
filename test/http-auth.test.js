@@ -30,7 +30,9 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const studioRedirect=await fetch(base+'/clip-studio',{headers:{cookie},redirect:'manual'});assert.equal(studioRedirect.status,302);assert.equal(studioRedirect.headers.get('location'),'/clip-studio/');
   const studio=await fetch(base+'/clip-studio/',{headers:{cookie}});assert.equal(studio.status,200);assert.match(await studio.text(),/Xưởng Clip/);
   assert.equal(studio.headers.get('cache-control'),'private, no-cache');
-  for(const [file,type] of [['plan.js','text/javascript'],['scene-packs.js','text/javascript'],['packs/cung-trang.json','application/json'],['app.js','text/javascript'],['engine.js','text/javascript'],['style.css','text/css'],['score.ogg','audio/ogg'],['fonts/NotoSans-Bold.woff','font/woff']]){
+  assert.match(studio.headers.get('permissions-policy'),/microphone=\(self\)/);
+  assert.match(pageAllowed.headers.get('permissions-policy'),/microphone=\(\)/);
+  for(const [file,type] of [['plan.js','text/javascript'],['scene-packs.js','text/javascript'],['dialogue.js','text/javascript'],['voices/moon-01.ogg','audio/ogg'],['packs/cung-trang.json','application/json'],['app.js','text/javascript'],['engine.js','text/javascript'],['style.css','text/css'],['score.ogg','audio/ogg'],['fonts/NotoSans-Bold.woff','font/woff']]){
    const asset=await fetch(base+'/clip-studio/'+file,{headers:{cookie}});
    assert.equal(asset.status,200,file);
    assert.ok(asset.headers.get('content-type').startsWith(type));

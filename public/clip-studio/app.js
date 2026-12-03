@@ -32,30 +32,180 @@ music.preload='auto';music.volume=.60;music.loop=true;
 const audioContext=window.AudioContext||window.webkitAudioContext;
 let recording=null, videoUrl=null;
 function status(selector,text,err=false){const p=$(selector);p.textContent=text;p.classList.toggle('error',err);}
+const voiceButtons=$('#voiceRows'), voices=Array(5).fill(null);
+let voiceContext,previewMix,mic=null;
+function stopPreviewMix(){previewMix?.stop();previewMix=null;}
+function renderVoiceRows(){
+ voiceButtons.replaceChildren();
+ $('#dialogue-tools').hidden=!plan;
+ $('#styleWrap').hidden=!plan?.scenePack;
+ if(plan)$('#visualStyle').value=plan.visualStyle||'';
+ if(!plan)return;
+ $('#sampleVoices').hidden=!sampleForPlan();
+ for(let i=0;i<5;i++){
+  const cue=ClipDialogue.cue(plan,i),row=make('div'),name=plan.names[cue.speaker],entry=voices[i];
+  row.className='voice-row';
+  const label=make('strong',name+': '+plan.lines[i]);label.className='voice-line';
+  const fit=entry&&ClipDialogue.speechWindow(plan,i,entry.buffer.duration);
+  const info=make('p',cue.start.toFixed(1)+'–'+cue.end.toFixed(1)+' giây'+(entry?(fit?' · Có thoại':' · Quá dài, cần thu ngắn lại'):' · Chưa có tiếng'));
+  info.className='voice-window';
+  const tools=make('div');tools.className='row';
+  const input=make('input');input.type='file';input.accept='audio/*,.ogg,.webm,.m4a';input.setAttribute('aria-label','Nạp tiếng cho câu '+(i+1));
+  const upload=make('label','Nạp tiếng');upload.className='upload';upload.append(input);
+  input.onchange=()=>{const file=input.files[0];if(file)void setVoices(new Map([[i,file]]));};
+  tools.append(upload);
+  if(navigator.mediaDevices?.getUserMedia&&typeof MediaRecorder!=='undefined'){
+   const button=make('button',mic?.index===i?'Dừng thu':'Thu mic');button.type='button';
+   button.disabled=Boolean(mic&&mic.index!==i);
+   button.setAttribute('aria-label',(mic?.index===i?'Dừng thu':'Thu mic')+' câu '+(i+1));
+   button.onclick=()=>mic?.index===i?finishMic():void startMic(i);tools.append(button);
+  }
+  if(entry){
+   const listen=make('button','Nghe câu');listen.type='button';
+   listen.onclick=async()=>{stop();stopPreviewMix();try{
+    const ctx=await getVoiceContext(),source=ctx.createBufferSource();
+    source.buffer=entry.buffer;source.connect(ctx.destination);source.start();
+    previewMix={stop:()=>{try{source.stop();}catch{}source.disconnect();}};
+   }catch{status('#voiceStatus','Không phát được âm thanh.',true);}};
+   const remove=make('button','Bỏ tiếng');remove.type='button';remove.onclick=()=>{stop();voices[i]=null;renderVoiceRows();};
+   tools.append(listen,remove);
+  }
+  row.append(label,info,tools);voiceButtons.append(row);
+ }
+}
+$('#visualStyle').onchange=event=>{
+ if(!plan?.scenePack)return;
+ if(event.target.value==='retro-cel')plan.visualStyle='retro-cel';else delete plan.visualStyle;
+ window.setPlan(plan);draw(now());
+};
+function sampleForPlan(){
+ const s=plan?.scenePack, builtIn=packs.find(p=>p.id===builtInId);
+ return s?.pack.id===builtInId&&s.storyId==='gap-chi-hang'&&builtIn&&
+   plan.lines.every((line,i)=>line===builtIn.stories[0].lines[i]);
+}
+async function getVoiceContext(){
+ if(!audioContext)throw Error('Trình duyệt chưa hỗ trợ lồng tiếng. Thử Chrome hoặc Edge.');
+ voiceContext??=new audioContext();
+ await voiceContext.resume();return voiceContext;
+}
+async function setVoices(files){
+ if(!plan||mic||recording)return;
+ const previous=plan, revision=plan.lines.slice(), pending=[];
+ try{
+  const ctx=await getVoiceContext();
+  for(const [i,file] of files){
+   if(file.size>6*1024*1024)throw Error('Mỗi tệp thoại tối đa 6 MB.');
+   let buffer;
+   try{buffer=await ctx.decodeAudioData(await file.arrayBuffer());}
+   catch{throw Error('Không đọc được âm thanh ở câu '+(i+1)+'. Thử tệp WAV hoặc MP3.');}
+   if(!ClipDialogue.speechWindow(previous,i,buffer.duration))
+    throw Error('Tiếng câu '+(i+1)+' quá dài so với phụ đề. Thu ngắn lại hoặc tăng thời lượng clip.');
+   pending.push([i,buffer]);
+  }
+  if(plan!==previous||revision.some((line,i)=>line!==plan.lines[i])||recording)return;
+  stop();for(const [i,buffer] of pending)voices[i]={buffer};renderVoiceRows();
+  status('#voiceStatus','Đã gắn '+pending.length+' câu thoại. Bấm Phát để nghe cùng clip.');
+ }catch(error){if(plan===previous)status('#voiceStatus',error.message,true);}
+}
+$('#loadVoices').onchange=event=>{
+ const files=[...event.target.files];
+ event.target.value='';
+ if(files.length)try{void setVoices(ClipDialogue.numbered(files));}catch(error){status('#voiceStatus',error.message,true);}
+};
+$('#sampleVoices').onclick=async()=>{
+ if(!sampleForPlan()||mic||recording)return;
+ const previous=plan;
+ status('#voiceStatus','Đang tải 5 câu mẫu…');
+ try{
+  const files=await Promise.all(Array.from({length:5},async(_,i)=>{
+   const r=await fetch('./voices/moon-0'+(i+1)+'.ogg',{signal:AbortSignal.timeout(5000)});
+   if(!r.ok)throw Error();return [i,await r.blob()];
+  }));
+  if(plan===previous&&sampleForPlan())await setVoices(new Map(files));
+ }catch{if(plan===previous)status('#voiceStatus','Không tải được thoại mẫu.',true);}
+};
+function finishMic(){
+ if(!mic)return;
+ if(mic.recorder?.state==='recording')mic.recorder.stop();
+ else{const old=mic;mic=null;clearTimeout(old.timer);old.stream?.getTracks().forEach(t=>t.stop());renderVoiceRows();}
+}
+async function startMic(index){
+ if(mic||!plan||recording)return;
+ stop();
+ const current={index,plan,text:plan.lines[index],chunks:[]};mic=current;renderVoiceRows();
+ status('#voiceStatus','Đang chờ quyền microphone…');
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+  if(mic!==current){stream.getTracks().forEach(t=>t.stop());return;}
+  current.stream=stream;
+  const rec=current.recorder=new MediaRecorder(stream);
+  rec.ondataavailable=e=>{if(e.data.size)current.chunks.push(e.data);};
+  rec.onerror=()=>{if(current===mic){finishMic();status('#voiceStatus','Thu thất bại. Có thể nạp tệp âm thanh.',true);}};
+  rec.onstop=()=>{
+   clearTimeout(current.timer);stream.getTracks().forEach(t=>t.stop());
+   if(mic!==current)return;
+   mic=null;renderVoiceRows();
+   if(plan===current.plan&&plan.lines[index]===current.text&&current.chunks.length)
+    void setVoices(new Map([[index,new Blob(current.chunks,{type:rec.mimeType})]]));
+  };
+  rec.start();
+  status('#voiceStatus','Đang thu câu '+(index+1)+'. Bấm Dừng thu khi đọc xong.');
+  current.timer=setTimeout(finishMic,Math.max(.6,(ClipDialogue.cue(plan,index).seconds-.22)*1.36)*1000);
+ }catch{
+  if(mic===current){finishMic();status('#voiceStatus','Không mở được mic. Cho phép microphone hoặc nạp WAV/MP3.',true);}
+ }
+}
+function resetVoices(){
+ if(mic){
+  const old=mic;mic=null;
+  clearTimeout(old.timer);
+  if(old.recorder?.state==='recording')old.recorder.stop();
+  old.stream?.getTracks().forEach(t=>t.stop());
+ }
+ voices.fill(null);status('#voiceStatus','');
+}
 function time(t){return '0:'+String(Math.floor(t)).padStart(2,'0');}
 function draw(t){if(!plan)return;t=Math.max(0,Math.min(plan.duration,t));window.render(Math.min(t,plan.duration-1/24));$('#seek').value=t;$('#time').textContent=time(t)+' / '+time(plan.duration);}
 function now(){return playing?offset+(performance.now()-mark)/1000:offset;}
-function stop(skipTime=false){if(!skipTime)offset=now();playing=false;cancelAnimationFrame(raf);music.pause();$('#play').textContent='▶ Phát';}
-function syncAudio(t){if(Number.isFinite(music.duration)){music.currentTime=t%music.duration;music.play().catch(()=>{});}}
+function stop(skipTime=false){if(!skipTime)offset=now();playing=false;cancelAnimationFrame(raf);music.pause();stopPreviewMix();$('#play').textContent='▶ Phát';}
+let playGeneration=0;
+function syncAudio(t){
+ const token=++playGeneration;stopPreviewMix();music.pause();
+ const hasVoice=voices.some(Boolean);
+ if(Number.isFinite(music.duration)){music.volume=hasVoice?.24:.60;music.currentTime=t%music.duration;music.play().catch(()=>{});}
+ if(hasVoice)void getVoiceContext().then(ctx=>{
+  if(playing&&playGeneration===token)previewMix=ClipDialogue.schedule(ctx,ctx.destination,plan,voices.map(x=>x?.buffer),null,now());
+ }).catch(()=>{});
+}
 function frame(){const t=now();if(t>=plan.duration){offset=plan.duration;stop(true);draw(offset);return;}draw(t);raf=requestAnimationFrame(frame);}
-function toggle(){if(!plan)return;if(playing){stop();return;}if(offset>=plan.duration-.05)offset=0;mark=performance.now();playing=true;$('#play').textContent='❚❚ Dừng';syncAudio(offset);frame();}
+function toggle(){if(!plan||mic)return;if(playing){stop();return;}if(offset>=plan.duration-.05)offset=0;mark=performance.now();playing=true;$('#play').textContent='❚❚ Dừng';syncAudio(offset);frame();}
 function setPlanControls(hasPlan) {
  $('#no-preview').hidden=hasPlan;canvas.hidden=!hasPlan;
  for(const el of [$('#play'),$('#seek'),$('#savePlan')])el.disabled=!hasPlan;
  exportButton.disabled=!hasPlan||!readyToExport;
 }
 function discardPreview() {
- stop(true);offset=0;plan=null;window.setPlan(null);$('#fields').replaceChildren();
+ stop(true);resetVoices();offset=0;plan=null;window.setPlan(null);renderVoiceRows();$('#fields').replaceChildren();
  $('#download').hidden=true;status('#exportStatus','');setPlanControls(false);
 }
 function assign(p){
- stop(true);offset=0;plan=p;window.setPlan(plan);$('#seek').max=plan.duration;
- $('#download').hidden=true;buildFields();setPlanControls(true);draw(0);
+ stop(true);resetVoices();offset=0;plan=p;window.setPlan(plan);$('#seek').max=plan.duration;
+ $('#download').hidden=true;buildFields();renderVoiceRows();setPlanControls(true);draw(0);
 }
 function showTravelFields(){
  for(const label of document.querySelectorAll('[data-travel]'))label.hidden=plan.theme==='oncall';
 }
-function update(key,idx,val){if(idx===null)plan[key]=val;else plan[key][idx]=val;window.setPlan(plan);if(key==='duration')$('#seek').max=plan.duration;if(key==='theme')showTravelFields();draw(now());}
+function update(key,idx,val){
+ if(key==='lines'&&plan.lines[idx]!==val&&voices[idx]){
+  stop();voices[idx]=null;status('#voiceStatus','Câu đã sửa; nạp hoặc thu lại tiếng cho câu đó.');
+ }
+ if(idx===null)plan[key]=val;else plan[key][idx]=val;
+ window.setPlan(plan);
+ if(key==='duration')$('#seek').max=plan.duration;
+ if(key==='theme')showTravelFields();
+ if(['duration','theme','lines','names'].includes(key))renderVoiceRows();
+ draw(now());
+}
 function field(key,{idx=null,label=texts[key],wide=false}={}){
  const container=make('label',label);if(wide)container.className='wide';if(key==='prop'||key==='ride')container.dataset.travel='';
  const el=make(options[key]?'select':'input');
@@ -177,14 +327,17 @@ function finish(state) {
  const link=$('#download');
  if(videoUrl)URL.revokeObjectURL(videoUrl);
  videoUrl=URL.createObjectURL(blob);link.href=videoUrl;link.download='xuong-clip-2d.'+extension;link.textContent='Tải '+extension.toUpperCase();link.hidden=false;
- status('#exportStatus','Đã xuất '+extension.toUpperCase()+(state.hasAudio?' có nhạc nền.':' không có nhạc nền.'));
+ status('#exportStatus','Đã xuất '+extension.toUpperCase()+(state.voiceCount?' có '+state.voiceCount+' câu thoại.':state.hasMusic?' có nhạc nền, chưa gắn thoại.':' không có nhạc nền hoặc thoại.'));
 }
 cancelButton.onclick=()=>stopRecording('Đã hủy xuất video.');
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&recording)stopRecording('Đã dừng vì tab bị ẩn. Giữ tab này mở khi xuất.');
 });
 exportButton.onclick=async()=>{
- if(!plan||!supported||recording)return;
+ if(!plan||!supported||recording||mic)return;
+ const voiceBuffers=voices.map(e=>e?.buffer);
+ const bad=voiceBuffers.findIndex((buffer,i)=>buffer&&!ClipDialogue.speechWindow(plan,i,buffer.duration));
+ if(bad!==-1){status('#exportStatus','Câu '+(bad+1)+' quá dài. Tăng thời lượng clip hoặc thu câu ngắn hơn.',true);return;}
  stop(true);offset=0;draw(0);
  const state=recording={abort:new AbortController(),chunks:[],raf:0,stopping:false};
  setRecordingUI(true);cancelButton.focus();
@@ -198,10 +351,12 @@ exportButton.onclick=async()=>{
     await state.audio.resume();
     const file=await fetch(scoreUrl,{signal:AbortSignal.any([state.abort.signal,AbortSignal.timeout(5000)])});
     if(file.ok)song=await state.audio.decodeAudioData(await file.arrayBuffer());
-    if(song&&recording===state){destination=state.audio.createMediaStreamDestination();}
+
    } catch { /* Keep a usable silent export if the audio codec is unavailable. */ }
   }
   if(recording!==state||state.stopping)return;
+  if((song||voiceBuffers.some(Boolean))&&state.audio?.state==='running')destination=state.audio.createMediaStreamDestination();
+  if(voiceBuffers.some(Boolean)&&!destination){stopRecording('Không mở được bộ trộn thoại. Thử tải lại trang.');return;}
   state.stream=canvas.captureStream(24);
   if(destination)for(const track of destination.stream.getAudioTracks())state.stream.addTrack(track);
   for(const mimeType of chooseMime(Boolean(destination))){
@@ -215,11 +370,9 @@ exportButton.onclick=async()=>{
   state.recorder.onstop=()=>finish(state);
   state.recorder.onerror=()=>{if(state.stopping)return;stopRecording('Xuất thất bại. Thử lại hoặc giảm thời lượng clip.');};
   state.recorder.start(500);
-  if(destination){
-   const source=state.audio.createBufferSource(),gain=state.audio.createGain();
-   source.buffer=song;source.loop=true;gain.gain.value=.60;source.connect(gain).connect(destination);source.start();state.hasAudio=true;
-  }
-  const start=performance.now(), duration=plan.duration;
+  const mix=destination?ClipDialogue.schedule(state.audio,destination,plan,voiceBuffers,song):null;
+  state.voiceCount=mix?.count||0;state.hasMusic=Boolean(mix&&song);
+  const start=performance.now()+(mix?.lead||0)*1000,duration=plan.duration;
   let lastFrame=0, lastSecond=-1;
   function record(timestamp){
    if(state.stopping)return;

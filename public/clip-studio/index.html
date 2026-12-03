@@ -1,4 +1,4 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xưởng Clip 2D</title><link rel="stylesheet" href="/clip-studio/style.css?v=packs1"><script defer src="/clip-studio/plan.js?v=packs1"></script><script defer src="/clip-studio/scene-packs.js?v=packs1"></script><script defer src="/clip-studio/engine.js?v=packs1"></script><script defer src="/clip-studio/app.js?v=packs1"></script></head>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xưởng Clip 2D</title><link rel="stylesheet" href="/clip-studio/style.css?v=dialogue1"><script defer src="/clip-studio/plan.js?v=packs1"></script><script defer src="/clip-studio/scene-packs.js?v=packs1"></script><script defer src="/clip-studio/dialogue.js?v=dialogue1"></script><script defer src="/clip-studio/engine.js?v=dialogue1"></script><script defer src="/clip-studio/app.js?v=dialogue1"></script></head>
 <body><main>
 <nav class="breadcrumbs" aria-label="Vị trí"><a href="/">← Portal Home</a><span> / XƯỞNG CLIP 2D</span></nav>
 <header class="hero"><div class="eyebrow"><i></i> NHKHUY PORTAL / CLIP STUDIO</div><h1>Xưởng Clip <em>2D</em></h1><p>Từ ý tưởng đến video dọc 5 cảnh. Dựng ngay trên trình duyệt, không cần API key.</p></header>
@@ -12,6 +12,15 @@
 <div class="row utilities"><label class="upload">Nạp gói cảnh<input type="file" id="loadPack" accept=".json,application/json" aria-label="Nạp gói cảnh JSON"></label><a class="pack-link" href="/clip-studio/packs/cung-trang.json" download>Tải gói mẫu</a></div>
 <p id="packStatus" class="status" role="status"></p>
 </details>
+<label id="styleWrap" hidden>Phong cách hình ảnh
+<select id="visualStyle"><option value="">Minh họa dịu</option><option value="retro-cel">Hoạt hình cel cổ điển</option></select>
+</label>
+<details id="dialogue-tools" hidden><summary>Lồng tiếng Việt</summary>
+<p class="pack-list">Thu ở đây hoặc nạp WAV, MP3, M4A. Mỗi câu tự khớp với phụ đề; nhạc nền nhỏ đi khi có thoại. Âm thanh không rời máy.</p>
+<div class="row utilities"><label class="upload">Nạp nhiều câu<input id="loadVoices" type="file" multiple accept="audio/*,.ogg,.m4a,.webm" aria-label="Nạp nhiều câu thoại"></label><button id="sampleVoices" type="button" hidden>Nạp thoại mẫu Cung Trăng</button></div>
+<p id="voiceStatus" class="status" role="status"></p>
+<div id="voiceRows"></div>
+</details>
 <details><summary>Chỉnh trước khi xuất</summary><div id="fields"></div>
 <div class="row utilities"><button id="savePlan" type="button">Lưu JSON</button><label class="upload">Mở JSON<input type="file" id="loadPlan" accept=".json,application/json" aria-label="Mở kịch bản JSON"></label></div>
 </details></section>
@@ -20,5 +29,5 @@
 <div class="row controls"><button id="play" aria-label="Phát hoặc tạm dừng">▶ Phát</button><input type="range" id="seek" min="0" max="26" step=".04" value="0" aria-label="Tua video"><output id="time">0:00 / 0:26</output></div>
 <div class="export"><button id="export" class="solid" disabled>Xuất video</button><button id="cancelExport" type="button" hidden>Hủy xuất</button><progress id="progress" value="0" max="1" hidden></progress><a id="download" hidden>Tải video</a><p id="exportStatus" role="status" class="status"></p></div>
 </section></div>
-<footer>MVP dùng mẫu dựng sẵn. Nhạc nền có sẵn, lời thoại dạng chữ. Prompt và video không gửi lên VPS.</footer>
+<footer>MVP dùng mẫu dựng sẵn. Prompt, âm thanh và video không gửi lên VPS.</footer>
 </main></body></html>

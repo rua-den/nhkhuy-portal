@@ -38,3 +38,17 @@ Workflow CD của portal chỉ kích hoạt deploy từ `main` khi cờ producti
 - Vào **Gói cảnh JSON → Tải gói mẫu** để xem định dạng. Bản sao tùy chỉnh cần `kind: "clip-scene-pack"`, `version: 1`, `id` riêng, `title`, màu `accent` hex, `keywords` và 1–4 `stories`. Mỗi story có 5 shot với ID riêng và `act` thuộc danh sách Canvas hỗ trợ, 5 câu thoại và dòng mở/kết. Story đầu không có `match`; các story sau dùng `match` để chọn biến thể. Không nhúng mã, URL asset hay fetch ngoài qua JSON. Muốn có loại hình động tác mới thì thêm act đã review vào renderer.
 - Nạp gói tại **Gói cảnh JSON → Nạp gói cảnh**, tối đa 7 gói tùy chỉnh, 24 KB mỗi tệp. Gói được giữ trong trình duyệt đang dùng, không đồng bộ và không gửi lên VPS; có thể gỡ tại đây. JSON của kịch bản chứa luôn snapshot gói đang dùng để vẫn mở được trên máy khác. JSON cũ giữ nguyên tương thích.
 - Dùng `CLIP_SMOKE_MOON=1` với lệnh smoke ở trên để thử prompt thật, cảnh báo khi không khớp, nạp/gỡ gói, lưu/mở kịch bản và xuất clip Cung Trăng.
+
+## Lồng tiếng và kiểu cel cổ điển
+- Mở **Lồng tiếng Việt** để thu mic từng câu hoặc nạp WAV/MP3/M4A. Có thể nạp một lần các tệp mang tên `01.wav` tới `05.wav` (định dạng khác dùng cùng số). Mic chỉ được bật sau khi bấm Thu, riêng trang Xưởng, trên HTTPS hoặc localhost. File và mic được giải mã và trộn trong tab, không upload. Âm thanh gắn trong phiên này, không nằm trong JSON kịch bản. Sửa thoại thì nạp/thu lại câu đã sửa; âm quá dài sẽ được báo thay vì cắt giữa câu.
+- Với prompt mẫu **Cung Trăng**, bấm **Nạp thoại mẫu Cung Trăng** để thử 5 câu tiếng Việt đã tạo sẵn. Đổi **Phong cách hình ảnh → Hoạt hình cel cổ điển** để có nét viền dày, đạo cụ cỡ lớn, phản ứng phóng đại và squash/stretch. Preset này hiện áp dụng cho các act Cung Trăng (kể cả biến thể dùng cùng act). Nhân vật, hình và tiếng thoại đều là nội dung riêng, không lấy từ video tham chiếu.
+- Tạo giọng tự động cho kịch bản khác: lưu JSON, cài [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) **trên máy làm clip**, tải model một lần, rồi chạy script. Ví dụ lệnh PowerShell dùng Python có sẵn:
+
+```powershell
+py -m pip install piper-tts==1.4.2
+py -m piper.download_voices vi_VN-vais1000-medium
+py scripts/clip-tts.py kich-ban-clip.json --voice-a vi_VN-vais1000-medium.onnx --out thoai
+```
+
+Script đọc model cục bộ, không gọi API. Có thể thêm `--voice-b` với đường dẫn model thứ hai cho nhân vật còn lại. Sau đó nạp cả 5 WAV vào Xưởng. Nếu thoại dài hơn ô thời gian, kéo dài clip hoặc sửa thoại ngắn hơn trước khi tạo lại.
+- Dùng `CLIP_SMOKE_VOICE=1` để smoke phần chọn cel, mở lại style từ JSON, nạp file thoại và xuất clip có 5 câu mẫu.
