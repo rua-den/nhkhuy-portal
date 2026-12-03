@@ -5,11 +5,25 @@ const texts={
  theme:'Bối cảnh',weather:'Thời tiết',prop:'Đạo cụ cận cảnh',ride:'Di chuyển'};
 const options={theme:{mountain:'Đèo núi',coast:'Ven biển',forest:'Rừng',city:'Phố',oncall:'Ca trực đêm'},weather:{fog:'Sương mù',rain:'Mưa',clear:'Trời quang'},prop:{coffee:'Cà phê',map:'Bản đồ',lantern:'Đèn lồng'},ride:{motorbike:'Xe máy',walk:'Đi bộ'}};
 const samples={
+ moon:'Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây',
  oncall:'Tiêu đề: Nửa đêm, server báo sập\nHai bạn tên Nam và Bình trực đêm. Điện thoại báo server sập, Nam chạy tới máy, Bình thấy ổ đĩa đầy vì log. Đọc lại log, dọn log cũ, khởi động lại và kiểm tra dashboard xanh. 20 giây.\nCâu kết: Server lên. Tao chưa ngủ.',
  mountain:'Làm clip về hai bạn Nam và Bình đi phượt săn mây trên đèo, gặp sương mù, dừng uống cà phê rồi trời quang. 26 giây.',
  forest:'Tiêu đề: Lối nhỏ trong rừng\nHai bạn tên Linh và Mai đi bộ qua rừng gặp mưa, dừng xem bản đồ. 30 giây.\nThoại 2: Khoan, mình vừa đi qua đây rồi mà.\nCâu kết: Chậm mà tới.',
  coast:'Tiêu đề: Gió mặn đầu ngày\nHai bạn tên An và Vy đi xe máy ven biển lúc trời quang. Dừng cà phê ngắm sóng. 24 giây.',
  city:'Tiêu đề: Thành phố chưa ngủ\nHai bạn đi bộ qua phố đêm, trời mưa, trú dưới đèn lồng. 28 giây.\nThoại 4: Chờ mưa ngớt rồi đi tiếp nha.'};
+const builtInId='cung-trang',storageKey='nhkhuy.clip-scene-packs.v1';
+const packs=[];
+try{
+ const saved=localStorage.getItem(storageKey);
+ if(saved&&saved.length<=192000){
+  const parsed=JSON.parse(saved);
+  if(Array.isArray(parsed))for(const raw of parsed.slice(0,7))try{
+   const pack=ClipScenePacks.validate(raw);
+   if(pack.id!==builtInId&&!packs.some(x=>x.id===pack.id))packs.push(pack);
+  }catch{ /* An invalid stored pack does not block the studio. */ }
+ }
+}catch{ /* Private browsing can disable local storage. */ }
+let readyToExport=false;
 let plan=null, playing=false, raf=0, offset=0, mark=0;
 const canvas=$('canvas'), exportButton=$('#export'), cancelButton=$('#cancelExport');
 const supported=typeof MediaRecorder!=='undefined'&&typeof canvas.captureStream==='function';
@@ -25,7 +39,19 @@ function stop(skipTime=false){if(!skipTime)offset=now();playing=false;cancelAnim
 function syncAudio(t){if(Number.isFinite(music.duration)){music.currentTime=t%music.duration;music.play().catch(()=>{});}}
 function frame(){const t=now();if(t>=plan.duration){offset=plan.duration;stop(true);draw(offset);return;}draw(t);raf=requestAnimationFrame(frame);}
 function toggle(){if(!plan)return;if(playing){stop();return;}if(offset>=plan.duration-.05)offset=0;mark=performance.now();playing=true;$('#play').textContent='❚❚ Dừng';syncAudio(offset);frame();}
-function assign(p){stop(true);offset=0;plan=p;window.setPlan(plan);$('#seek').max=plan.duration;buildFields();draw(0);}
+function setPlanControls(hasPlan) {
+ $('#no-preview').hidden=hasPlan;canvas.hidden=!hasPlan;
+ for(const el of [$('#play'),$('#seek'),$('#savePlan')])el.disabled=!hasPlan;
+ exportButton.disabled=!hasPlan||!readyToExport;
+}
+function discardPreview() {
+ stop(true);offset=0;plan=null;window.setPlan(null);$('#fields').replaceChildren();
+ $('#download').hidden=true;status('#exportStatus','');setPlanControls(false);
+}
+function assign(p){
+ stop(true);offset=0;plan=p;window.setPlan(plan);$('#seek').max=plan.duration;
+ $('#download').hidden=true;buildFields();setPlanControls(true);draw(0);
+}
 function showTravelFields(){
  for(const label of document.querySelectorAll('[data-travel]'))label.hidden=plan.theme==='oncall';
 }
@@ -44,7 +70,8 @@ function field(key,{idx=null,label=texts[key],wide=false}={}){
 }
 function buildFields(){
  const root=$('#fields'),main=make('div');root.replaceChildren();main.className='fieldgrid';
- for(const k of ['title','tagline','theme','weather','prop','ride','duration'])main.append(field(k,{wide:k==='title'||k==='tagline'}));
+ for(const k of (plan.scenePack?['title','tagline','duration']:['title','tagline','theme','weather','prop','ride','duration']))main.append(field(k,{wide:k==='title'||k==='tagline'}));
+ if(plan.scenePack){const label=make('p','Gói cảnh: '+plan.scenePack.pack.title);label.className='wide';main.append(label);}
  main.append(field('names',{idx:0,label:'Nhân vật 1'}),field('names',{idx:1,label:'Nhân vật 2'}));
  root.append(main);
  const story=make('details');story.className='linebox';story.append(make('summary','Nhãn cảnh, lời thoại và đoạn kết'));
@@ -59,15 +86,60 @@ document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>{$('#prompt
 $('#plan').onclick=()=>{
  const prompt=$('#prompt').value.trim();
  if(!prompt){status('#status','Nhập ý tưởng hoặc chọn một mẫu bên trên.',true);$('#prompt').focus();return;}
- assign(ClipPlanner.rule(prompt));
- status('#status','Đã dựng 5 cảnh từ mẫu. Mở mục Chỉnh trước khi xuất để sửa.');
+ const result=ClipScenePacks.select(prompt,packs);
+ if(!result){
+  discardPreview();
+  status('#status','Chưa có gói cảnh phù hợp. Chọn một prompt mẫu hoặc nạp JSON chứa các cảnh tương ứng. Xưởng không tự đổi qua bối cảnh khác.',true);
+  return;
+ }
+ assign(result.plan);
+ status('#status',result.label?'Đã dựng 5 cảnh từ gói '+result.label+'.':'Đã dựng 5 cảnh từ mẫu. Mở mục Chỉnh trước khi xuất để sửa.');
 };
 $('#savePlan').onclick=()=>{if(!plan)return;const u=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='kich-ban-clip.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);};
 $('#loadPlan').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>24000)throw Error('Tệp kịch bản quá dài.');const p=JSON.parse(await f.text());
  if(!p||typeof p!=='object'||typeof p.title!=='string'||!p.title.trim()||!Array.isArray(p.lines)||p.lines.length!==5)throw Error('Dùng tệp JSON đã lưu từ tool.');
- assign(ClipPlanner.clean(p));status('#status','Đã mở kịch bản.');}
+ assign(ClipScenePacks.cleanPlan(p));status('#status','Đã mở kịch bản.');}
  catch(x){status('#status',x.message,true);}finally{e.target.value='';}};
 
+function savePacks(){
+ try{
+  const local=packs.filter(x=>x.id!==builtInId);
+  if(local.length)localStorage.setItem(storageKey,JSON.stringify(local));
+  else localStorage.removeItem(storageKey);
+  return true;
+ }catch{return false;}
+}
+function listPacks(){
+ const list=$('#pack-list');
+ list.replaceChildren();
+ if(!packs.length){list.textContent='Chưa có gói JSON nào.';return;}
+ for(const pack of packs){
+  const row=make('li');row.append(make('span',pack.title+(pack.id===builtInId?' · có sẵn':'')));
+  if(pack.id!==builtInId){
+   const remove=make('button','Gỡ');remove.type='button';remove.setAttribute('aria-label','Gỡ '+pack.title);
+   remove.onclick=()=>{
+    const index=packs.indexOf(pack);if(index>=0)packs.splice(index,1);
+    const saved=savePacks();listPacks();
+    status('#packStatus',saved?'Đã gỡ '+pack.title+'.':'Đã gỡ trong tab này, nhưng không lưu được thay đổi.',!saved);
+   };
+   row.append(remove);
+  }
+  list.append(row);
+ }
+}
+$('#loadPack').onchange=async event=>{
+ const file=event.target.files[0];
+ if(!file)return;
+ try{
+  if(file.size>24000)throw Error('Gói cảnh vượt quá 24 KB.');
+  if(packs.filter(x=>x.id!==builtInId).length>=7)throw Error('Đã nạp đủ 7 gói tùy chỉnh. Gỡ một gói trước khi nạp thêm.');
+  const pack=ClipScenePacks.validate(JSON.parse(await file.text()));
+  if(packs.some(p=>p.id===pack.id))throw Error('Đã có gói trùng ID. Đổi id trong tệp và thử lại.');
+  packs.push(pack);const saved=savePacks();listPacks();
+  status('#packStatus','Đã nạp '+pack.title+(saved?'.':', chỉ trong tab này.')+' Thử prompt có: '+pack.keywords.slice(0,3).join(', ')+'.');
+ }catch(error){status('#packStatus',error.message,true);}
+ finally{event.target.value='';}
+};
 function chooseMime(audio) {
  const options=audio?[
   'video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2',
@@ -163,13 +235,16 @@ exportButton.onclick=async()=>{
   if(recording===state)stopRecording('Không thể bắt đầu xuất video. Thử lại bằng Chrome hoặc Edge.');
  }
 };
-Promise.all([document.fonts.load('700 26px "Noto Sans"'),document.fonts.load('700 36px "Noto Serif"')])
- .catch(()=>{})
+const builtInPack=fetch('./packs/cung-trang.json',{signal:AbortSignal.timeout(6000)})
+ .then(r=>{if(!r.ok)throw Error();return r.json();})
+ .then(x=>{const pack=ClipScenePacks.validate(x);if(!packs.some(p=>p.id===pack.id))packs.unshift(pack);})
+ .catch(()=>status('#packStatus','Không tải được gói Cung Trăng. Có thể nạp gói JSON thủ công.',true));
+Promise.all([builtInPack,document.fonts.load('700 26px "Noto Sans"').catch(()=>{}),document.fonts.load('700 36px "Noto Serif"').catch(()=>{})])
  .then(()=>{
-  $('#prompt').value=samples.oncall;
-  assign(ClipPlanner.rule(samples.oncall));
-  if(supported&&chooseMime(false).length){
-   exportButton.disabled=false;
-   exportButton.textContent=chooseMime(true)[0]?.startsWith('video/mp4')?'Xuất video (ưu tiên MP4)':'Xuất video';
-  }else status('#exportStatus','Trình duyệt này chỉ hỗ trợ xem thử. Dùng Chrome hoặc Edge để xuất video.',true);
+  listPacks();
+  readyToExport=supported&&chooseMime(false).length>0;
+  $('#plan').disabled=false;
+  $('#prompt').value=samples.oncall;assign(ClipPlanner.rule(samples.oncall));
+  if(readyToExport&&chooseMime(true)[0]?.startsWith('video/mp4'))exportButton.textContent='Xuất video (ưu tiên MP4)';
+  if(!readyToExport)status('#exportStatus','Trình duyệt này chỉ hỗ trợ xem thử. Dùng Chrome hoặc Edge để xuất video.',true);
  });

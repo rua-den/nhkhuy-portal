@@ -31,3 +31,10 @@ Script kiểm tra login → Home → Clip Studio, nhãn app, bố cục mobile, 
 
 ## Sau khi chủ repo duyệt triển khai
 Workflow CD của portal chỉ kích hoạt deploy từ `main` khi cờ production hiện hành bật. Không cần thay Caddy hay thêm tiến trình riêng. Kiểm tra `/api/health`, đăng nhập bằng tài khoản owner, xác nhận Home → Clip Studio, rồi xuất clip mẫu 15 giây. Browser smoke tự động ở trên chỉ nhắm localhost với DB test, không dùng credential production.
+
+## Gói cảnh JSON (v1)
+- Thử prompt: `Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây`. Gói **Cung Trăng** có cảnh sân bay, bay qua mây, đáp xuống, gặp chị Hằng và chú thỏ, nhìn Trái Đất. Prompt `Chú thỏ dẫn Rùa đi ngắm Trái Đất` chọn một cách ráp khác từ cùng bộ hình.
+- Nếu Xưởng không khớp được chủ đề với một gói hoặc mẫu, không thay bằng clip đèo núi. Luồng ghép vẫn dò cụm từ và chỉ dùng hình/động tác đã có, không sinh hình hoặc hiểu mọi chi tiết tự do trong prompt.
+- Vào **Gói cảnh JSON → Tải gói mẫu** để xem định dạng. Bản sao tùy chỉnh cần `kind: "clip-scene-pack"`, `version: 1`, `id` riêng, `title`, màu `accent` hex, `keywords` và 1–4 `stories`. Mỗi story có 5 shot với ID riêng và `act` thuộc danh sách Canvas hỗ trợ, 5 câu thoại và dòng mở/kết. Story đầu không có `match`; các story sau dùng `match` để chọn biến thể. Không nhúng mã, URL asset hay fetch ngoài qua JSON. Muốn có loại hình động tác mới thì thêm act đã review vào renderer.
+- Nạp gói tại **Gói cảnh JSON → Nạp gói cảnh**, tối đa 7 gói tùy chỉnh, 24 KB mỗi tệp. Gói được giữ trong trình duyệt đang dùng, không đồng bộ và không gửi lên VPS; có thể gỡ tại đây. JSON của kịch bản chứa luôn snapshot gói đang dùng để vẫn mở được trên máy khác. JSON cũ giữ nguyên tương thích.
+- Dùng `CLIP_SMOKE_MOON=1` với lệnh smoke ở trên để thử prompt thật, cảnh báo khi không khớp, nạp/gỡ gói, lưu/mở kịch bản và xuất clip Cung Trăng.

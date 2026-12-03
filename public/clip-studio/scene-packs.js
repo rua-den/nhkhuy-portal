@@ -1,0 +1,82 @@
+'use strict';
+(()=>{
+const acts=Object.freeze(['moon-pad','moon-flight','moon-landing','moon-greeting','moon-rabbit','moon-earth']);
+const runtime=globalThis.ClipPlanner||(typeof module==='object'&&module.exports?require('./plan.js'):null);
+const err=()=>new Error('Gói cảnh JSON không hợp lệ hoặc dùng loại cảnh chưa được hỗ trợ.');
+const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const text=(x,n)=>{
+ if(typeof x!=='string'||!x.trim()||[...x].length>n||/[\u0000-\u001F]/u.test(x))throw err();
+ return x.trim();
+};
+const slug=x=>{if(typeof x!=='string'||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(x))throw err();return x;};
+const list=(x,check,min,max)=>{if(!Array.isArray(x)||x.length<min||x.length>max)throw err();return x.map(check);};
+const key=x=>x.normalize('NFC').toLocaleLowerCase('vi').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const includes=(source,phrase)=>(' '+source+' ').includes(' '+phrase+' ');
+const hit=(source,words)=>words.some(word=>includes(source,word));
+
+function validate(pack) {
+ if(!plain(pack)||pack.kind!=='clip-scene-pack'||pack.version!==1)throw err();
+ const id=slug(pack.id), title=text(pack.title,42);
+ const accent=pack.accent;
+ if(typeof accent!=='string'||!/^#[a-f\d]{6}$/i.test(accent))throw err();
+ const keywords=list(pack.keywords,x=>{const v=key(text(x,64));if(!v)throw err();return v;},1,12);
+ const stories=list(pack.stories,s=>{
+  if(!plain(s))throw err();
+  const match=list(s.match,x=>{const v=key(text(x,64));if(!v)throw err();return v;},0,8);
+  const shots=list(s.shots,shot=>{
+   if(!plain(shot)||!acts.includes(shot.act))throw err();
+   return {id:slug(shot.id),act:shot.act,label:text(shot.label,31)};
+  },5,5);
+  if(new Set(shots.map(x=>x.id)).size!==5)throw err();
+  const lines=list(s.lines,x=>text(x,96),5,5);
+  return {id:slug(s.id),match,title:text(s.title,42),tagline:text(s.tagline,72),
+   ending:text(s.ending,48),outro:text(s.outro,75),shots,lines};
+ },1,4);
+ if(stories[0].match.length||stories.slice(1).some(x=>!x.match.length)||new Set(stories.map(s=>s.id)).size!==stories.length)throw err();
+ return {kind:'clip-scene-pack',version:1,id,title,accent,keywords,stories};
+}
+
+const legacy=[
+ ['oncall',/\b(?:server|on call|oncall|dashboard)\b|máy chủ/u],
+ ['coast',/bãi biển|bờ biển|ven biển|sóng biển|hải đăng|biển lúc|ra biển/u],
+ ['forest',/rừng|cắm trại|trekking/u],
+ ['city',/thành phố|phố đêm|đô thị|qua phố|phố cổ/u],
+ ['mountain',/đèo|đi phượt|săn mây|lên núi|đỉnh núi|leo núi/u]
+];
+const find=(prompt,label)=>prompt.match(new RegExp('(?:^|\\n)\\s*(?:'+label+')\\s*:\\s*([^\\n]+)','iu'))?.[1];
+function select(prompt,packs) {
+ prompt=prompt.normalize('NFC').trim();
+ // Captions/ending cannot silently choose a conflicting storyboard.
+ const topic=key(prompt.split('\n').filter(line=>!/^\s*(?:thoại \d|mở đầu|câu kết|kết)\s*:/iu.test(line)).join(' '));
+ const picks=packs.flatMap(pack=>{
+  const story=pack.stories.slice(1).find(s=>hit(topic,s.match));
+  return story||hit(topic,pack.keywords)?[{pack,story:story||pack.stories[0]}]:[];
+ });
+ if(picks.length===1){
+  const {pack,story}=picks[0], original=runtime.rule(prompt);
+  const quotes=[...prompt.matchAll(/["“]([^"”]{1,120})["”]/gu)].map(x=>x[1]);
+  const plan=runtime.clean({...original,
+   title:find(prompt,'tiêu đề|tựa')||story.title,tagline:find(prompt,'mở đầu')||story.tagline,
+   ending:find(prompt,'kết|câu kết')||story.ending,outro:story.outro,
+   stops:story.shots.map(s=>s.label),lines:story.lines.map((line,i)=>find(prompt,'thoại '+(i+1))||quotes[i]||line)});
+  return {plan:{...plan,scenePack:{pack,storyId:story.id}},label:pack.title};
+ }
+ if(picks.length>1)return null;
+ const themes=legacy.filter(([,pattern])=>pattern.test(topic)).map(([theme])=>theme);
+ if(themes.length!==1)return null;
+ const plan=runtime.rule(prompt,themes[0]);
+ return {plan,label:null};
+}
+
+function cleanPlan(saved) {
+ const plan=runtime.clean(saved);
+ if(!Object.hasOwn(saved,'scenePack'))return plan;
+ if(!plain(saved.scenePack))throw err();
+ const pack=validate(saved.scenePack.pack),storyId=slug(saved.scenePack.storyId);
+ if(!pack.stories.some(s=>s.id===storyId))throw err();
+ return {...plan,scenePack:{pack,storyId}};
+}
+const api={acts,validate,select,cleanPlan};
+if(typeof module==='object'&&module.exports)module.exports=api;
+else globalThis.ClipScenePacks=api;
+})();

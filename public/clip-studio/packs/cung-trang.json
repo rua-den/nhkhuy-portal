@@ -1,0 +1,54 @@
+{
+  "kind": "clip-scene-pack",
+  "version": 1,
+  "id": "cung-trang",
+  "title": "Cung Trăng",
+  "accent": "#f4c879",
+  "keywords": ["cung trăng", "mặt trăng", "chị hằng", "trung thu trên trăng"],
+  "stories": [
+    {
+      "id": "gap-chi-hang",
+      "match": [],
+      "title": "Một chuyến lên Cung Trăng",
+      "tagline": "Hai tấm vé. Trạm cuối: nhà chị Hằng.",
+      "ending": "Hẹn gặp lại trên trăng.",
+      "outro": "Nhớ mang thêm bánh cho chú thỏ.",
+      "shots": [
+        {"id": "san-bay", "act": "moon-pad", "label": "Sân bay lúc trăng lên"},
+        {"id": "cat-canh", "act": "moon-flight", "label": "Bay qua tầng mây"},
+        {"id": "dap-xuong", "act": "moon-landing", "label": "Đáp xuống Cung Trăng"},
+        {"id": "gap-chi-hang", "act": "moon-greeting", "label": "Chị Hằng và chú thỏ"},
+        {"id": "nhin-ve-nha", "act": "moon-earth", "label": "Nhìn Trái Đất từ xa"}
+      ],
+      "lines": [
+        "Nhìn kìa! Mây tụt xuống dưới chân rồi.",
+        "Bám tay tao. Sắp chạm đất rồi!",
+        "Mặt trăng có dấu chân của tụi mình nè.",
+        "Chị Hằng ơi, chú thỏ chờ tụi em hả?",
+        "Kìa, nhà tụi mình ở trên chấm xanh đó!"
+      ]
+    },
+    {
+      "id": "tho-dan-duong",
+      "match": ["thỏ dẫn đường", "thỏ dẫn", "ngắm trái đất", "ngắm địa cầu"],
+      "title": "Chú thỏ dẫn đường",
+      "tagline": "Lối tắt lên đồi chỉ có thỏ biết.",
+      "ending": "Trái Đất sáng như đèn lồng.",
+      "outro": "Lần sau, tụi mình dẫn chú thỏ đi chơi.",
+      "shots": [
+        {"id": "diem-hen", "act": "moon-pad", "label": "Hẹn nhau lúc trăng lên"},
+        {"id": "bay-len", "act": "moon-flight", "label": "Qua tầng mây"},
+        {"id": "doi-tho", "act": "moon-rabbit", "label": "Chú thỏ dẫn qua đồi"},
+        {"id": "xin-duong", "act": "moon-greeting", "label": "Chị Hằng chỉ đường"},
+        {"id": "ngam-trai-dat", "act": "moon-earth", "label": "Trái Đất nhô lên"}
+      ],
+      "lines": [
+        "Chú thỏ hẹn mình ở đầu lối mòn!",
+        "Bám theo dấu chân nhỏ trên cát nha.",
+        "Nó nhảy qua đồi rồi, đi theo!",
+        "Leo hết đoạn này là thấy Trái Đất đó.",
+        "Từ trên này nhìn xuống, nhà mình đẹp ghê."
+      ]
+    }
+  ]
+}

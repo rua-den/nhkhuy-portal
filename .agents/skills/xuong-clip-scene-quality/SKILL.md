@@ -10,3 +10,4 @@ description: Dựng, kiểm thử và duyệt cảnh Canvas của Xưởng Clip 
 3. Duyệt clip thành phẩm ở tốc độ thật, tắt âm lần đầu. Xem cùng các ảnh vẫn của 5 cảnh; kiểm tra subtitle tiếng Việt, độ tương phản và crop 9:16. Khi so khung hình để dò chuyển động, so những mốc khác nhau trong một đoạn có chủ đích chuyển động, hoặc cùng mốc cảnh khi kiểm tra thay đổi cô lập; tránh so byte MP4.
 4. Giữ prompt, JSON và video trên máy người dùng. Dùng kịch bản cũ làm kiểm thử ngược. Báo rõ codec nào đã thử và môi trường nào chưa thử.
 5. Mỗi lần ship một lát cắt dùng được. Chưa thêm timeline đa track, sinh ảnh bằng API, giọng AI, hàng đợi dựng server hay viết lại app desktop ở mốc web MVP.
+6. Gói cảnh JSON chỉ được tham chiếu act Canvas có sẵn; kiểm tra import sai, câu hỏi không khớp và biến thể ghép cảnh. Giữ ID shot ổn định khi chỉ sửa hình hoặc thoại.

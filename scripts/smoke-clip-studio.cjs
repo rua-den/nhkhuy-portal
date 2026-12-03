@@ -2,6 +2,8 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
+const lunar=require('../public/clip-studio/packs/cung-trang.json');
+const testMoon=process.env.CLIP_SMOKE_MOON==='1';
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -32,28 +34,66 @@ async function main(){
   await page.getByRole('link',{name:/Xưởng Clip 2D/}).click();
   await page.waitForURL(base+'/clip-studio/');
   await page.waitForFunction(()=>!document.querySelector('#export').disabled);
-  await page.locator('[data-example=oncall]').click();
-  await page.locator('#prompt').fill('Tiêu đề: Nửa đêm, server báo sập\nHai bạn tên Nam và Bình, 15 giây.\nCâu kết: Server lên. Tao chưa ngủ.');
-  await page.locator('#plan').click();
-  assert.match(await page.locator('#status').textContent(),/Đã dựng 5 cảnh/);
+  if(testMoon){
+   await page.locator('#prompt').fill('Hai bạn du hành qua đáy đại dương và gặp cá voi.');
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/Chưa có gói cảnh phù hợp/);
+   assert.ok(await page.locator('#export').isDisabled());
+   assert.ok(await page.locator('canvas').isHidden());
+   await page.locator('.pack-tools summary').click();
+   const custom={...lunar,id:'vuon-sao',title:'Vườn Sao',keywords:['vườn sao thử nghiệm'],stories:[lunar.stories[0]]};
+   const file=(input,name,value)=>page.locator(input).setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+   await file('#loadPack','invalid.json',{...custom,version:99});
+   await page.waitForFunction(()=>document.querySelector('#packStatus').textContent.includes('không hợp lệ'));
+   await file('#loadPack','vuon-sao.json',custom);
+   await page.waitForFunction(()=>document.querySelector('#packStatus').textContent.includes('Đã nạp Vườn Sao'));
+   await page.locator('#prompt').fill('Làm clip ở vườn sao thử nghiệm.');
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/từ gói Vườn Sao/);
+   await page.reload();
+   await page.waitForFunction(()=>!document.querySelector('#plan').disabled);
+   await page.locator('.pack-tools summary').click();
+   await page.getByRole('button',{name:'Gỡ Vườn Sao'}).click();
+   await page.waitForFunction(()=>document.querySelector('#packStatus').textContent.includes('Đã gỡ Vườn Sao'));
+   await page.locator('#prompt').fill('Chú thỏ dẫn Rùa đi ngắm Trái Đất');
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/từ gói Cung Trăng/,await page.locator('#pack-list').textContent());
+   assert.equal(await page.locator('#fields input').first().inputValue(),'Chú thỏ dẫn đường');
+   // Exact prompt from Huy, including its original duration.
+   await page.locator('#prompt').fill('Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây');
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/từ gói Cung Trăng/);
+   assert.equal(await page.locator('#seek').getAttribute('max'),'25');
+  }else{
+   await page.locator('[data-example=oncall]').click();
+   await page.locator('#prompt').fill('Tiêu đề: Nửa đêm, server báo sập\nHai bạn tên Nam và Bình, 15 giây.\nCâu kết: Server lên. Tao chưa ngủ.');
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/Đã dựng 5 cảnh từ mẫu/);
+  }
   const seek=page.locator('#seek');
   const setTime=async t=>seek.evaluate((slider,value)=>{slider.value=String(value);slider.dispatchEvent(new Event('input'));},t);
   const stages=[];
-  for(const t of [1,3,6,8.5,12]){
+  for(const t of (testMoon?[1.5,6,10,14.5,22]:[1,3,6,8.5,12])){
    await setTime(t);
    const png=await page.locator('canvas').screenshot({path:path.join(out,'shot-'+t+'.png')});
    stages.push(hash(png));
   }
   assert.equal(new Set(stages).size,5);
-  await setTime(3);
+  const motionStart=testMoon?6:3;
+  await setTime(motionStart);
   const motion1=await page.locator('canvas').screenshot();
-  await setTime(3.28);
+  await setTime(motionStart+.28);
   assert.notEqual(hash(motion1),hash(await page.locator('canvas').screenshot()));
-  await page.locator('.compose>details>summary').click();
+  await page.getByText('Chỉnh trước khi xuất',{exact:true}).click();
   await page.getByText('Nhãn cảnh, lời thoại và đoạn kết',{exact:true}).click();
-  await page.getByLabel('Thoại cảnh 4',{exact:true}).fill('Đã dọn log cũ.');
+  await page.getByLabel('Thoại cảnh 4',{exact:true}).fill(testMoon?'Chị Hằng ơi, tụi em đến rồi!':'Đã dọn log cũ.');
   const [json]=await Promise.all([page.waitForEvent('download'),page.locator('#savePlan').click()]);
   const saved=path.join(out,'plan.json');await json.saveAs(saved);
+  if(testMoon){
+   const packed=require(saved);
+   assert.equal(packed.scenePack.storyId,'gap-chi-hang');
+   assert.deepEqual(packed.names,['Rùa','Nhi']);
+  }
   await page.locator('[data-example=mountain]').click();
   await page.locator('#plan').click();
   await page.locator('#loadPlan').setInputFiles(saved);
@@ -64,12 +104,12 @@ async function main(){
   await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('Đã hủy'));
   // Export once for real, with the edited plan restored above.
   await page.locator('#export').click();
-  await page.locator('#download').waitFor({state:'visible',timeout:35000});
+  await page.locator('#download').waitFor({state:'visible',timeout:45000});
   const [video]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
   assert.match(video.suggestedFilename(),/\.(mp4|webm)$/);
   const file=path.join(out,video.suggestedFilename());
   await video.saveAs(file);
-  await setTime(3.28);
+  await setTime(motionStart+.28);
   await page.screenshot({path:path.join(out,'studio.png')});
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
