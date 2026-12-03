@@ -58,3 +58,6 @@ Dùng gói Cung Trăng rồi chọn **Phong cách hình ảnh → Anime mực t�
 
 ## Khít & Khỉ / Album ảnh thể thao
 Chọn **Khít & Khỉ · Cầu cuối** ở nhóm prompt mẫu, hoặc nhập `Hai bạn tên Khít và Khỉ chơi cầu lông. Cầu cuối, Khỉ bỏ điểm để đỡ Khít khỏi ngã vào ghế. 25 giây.` Xưởng chọn gói **Cầu cuối**: mở ngay lúc suýt ngã, tua về điểm 20–20, trượt chân, cứu bạn, rồi mới chốt điểm. Nhịp cắt và ghi chú album được dựng từ sáu khung ảnh nguyên bản, với chuyển động camera nhẹ, tiếng vợt và tiếng giày. Không phải nhân vật chuyển động toàn thân hay video sinh từ prompt tự do. Bấm **Lồng tiếng Việt → Nạp thoại mẫu Cầu cuối** để nghe năm câu; có thể thu hoặc nạp tiếng khác. Ảnh đính kèm dùng làm hướng tham chiếu, không được đóng vào repo. Ảnh dựng thử, thoại và hiệu ứng được phát/xuất trong trình duyệt không cần model trên VPS.
+
+## Thử gen cảnh mới ngoài VPS
+Xem [Xưởng Clip · Gen local](../tools/xuong-clip-local/BAT-DAU.md). Công cụ thử riêng viết storyboard với Ollama và nối ComfyUI trên localhost để tạo ảnh từng cảnh, rồi xuất MP4. Portal và deploy hiện không phụ thuộc các model đó.
