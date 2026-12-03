@@ -1,0 +1,12 @@
+{
+  "version":1,
+  "title":"Hai trăm ngàn lúc một giờ sáng",
+  "cast":"Vietnamese developer, short dark hair, square glasses, forest-green flannel; Claude is represented by an original frosted mint desk assistant cube in the same room.",
+  "shots":[
+    {"label":"01:03 • TÀI KHOẢN −$200.000","line":"Claude, mày đếm hộ tao mấy số không.","role":"A","image":"Extreme tight shot of the developer freezing as a financial warning reflects in his glasses. Empty blurred dark blue monitor; wet windows, amber bounce. No text.","motion":"in"},
+    {"label":"KHÔNG PHẢI LỖI DẤU PHẨY","line":"Năm số không. Không phải lỗi dấu phẩy.","role":"B","image":"Over the shoulder shot of both hands hovering above a keyboard, cube lamp lights up beside the monitor, tension. No text.","motion":"right"},
+    {"label":"ĐỔI KEY. KHÔNG ĐỌC KEY LÊN.","line":"Đổi key đi. Mà đừng đọc nó lên.","role":"A","image":"Macro of the mint cube lighting up beside a hovering hand and tactile cream key on the desk, with shallow depth of field. No text.","motion":"in"},
+    {"label":"NGỪNG PHÁT SINH","line":"Đổi xong. Phí mới đã ngừng nhảy.","role":"B","image":"Low side angle, developer taps a keyboard key and the reflection changes from warm red to mint, matte cup in the foreground. No text.","motion":"left"},
+    {"label":"CÒN $200.000?","line":"Key mới rồi. Tiền cũ có quay lại không?","role":"A","image":"A tired deadpan glance from the developer to the mint cube under a warm desk lamp, a cup in his hand; no text.","motion":"out"}
+  ]
+}

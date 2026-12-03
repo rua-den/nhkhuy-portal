@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gen Local · Xưởng Clip 2D</title><link rel="stylesheet" href="/clip-studio/style.css"><link rel="stylesheet" href="/clip-studio/local.css"><script defer src="/clip-studio/local-review.js"></script>
+</head><body><main>
+<nav class="breadcrumbs" aria-label="Vị trí"><a href="/">Portal Home</a><a href="/clip-studio/">← Xưởng Clip 2D</a><span>/ Gen Local</span></nav>
+<header class="hero"><div class="eyebrow"><i></i> NHKHUY PORTAL / GEN LOCAL</div><h1>Tự vẽ cảnh, <em>dựng tại máy</em></h1><p>Model chạy trên máy Windows của mày. Portal chỉ mở file để xem, sửa chữ và xuất lại ngay trong tab.</p></header>
+<div class="layout">
+<section class="panel compose">
+<div class="eyebrow">01 / CHUẨN BỊ</div><h2>Tạo trên máy</h2>
+<p class="status">Giải nén bộ Windows. Mở <code>BAT-DAU.md</code> để cài Ollama, ComfyUI và FFmpeg, rồi chạy <code>tao-clip.cmd</code>.</p>
+<a class="local-action" href="/clip-studio/gen-local-windows.zip" download>Tải bộ Gen Local Windows</a>
+<label for="idea" class="local-space">Prompt của mày</label>
+<textarea id="idea" rows="4" maxlength="2000" placeholder="Một bối cảnh mới, hai nhân vật và một cú chốt…"></textarea>
+<button id="example" type="button">Điền prompt $200k</button>
+<button id="saveIdea" type="button">Tải prompt.txt</button>
+<p class="status">Đặt <code>prompt.txt</code> cạnh file <code>.cmd</code> rồi chạy. Giữ cả bộ kết quả trên máy.</p>
+<div class="local-space"><div class="eyebrow">02 / MỞ KẾT QUẢ</div><h2>Mở trong Xưởng</h2>
+<p class="status">Chọn <code>mo-trong-xuong.xuong.json</code> trong thư mục kết quả. Ảnh và thoại không được tải lên.</p>
+<label class="upload local-action">Mở gói .xuong.json<input id="project" type="file" accept=".json,application/json" aria-label="Mở gói Gen Local"></label>
+<p id="loadStatus" role="status" class="status"></p>
+<div id="editWrap" hidden><h2 id="projectTitle"></h2><div id="editor"></div><button id="saveProject" type="button">Lưu gói đã sửa</button></div></div>
+</section>
+<section class="panel preview">
+<div class="eyebrow">03 / PHÒNG CHIẾU</div><div class="previewTitle"><h2>Xem thử</h2><span class="badge">9:16 · 720p</span></div>
+<canvas width="720" height="1280" aria-label="Video xem thử"></canvas>
+<div class="row controls"><button id="play" type="button" disabled>▶ Phát</button><input type="range" id="seek" min="0" max="1" step=".02" value="0" aria-label="Tua video" disabled><output id="time">0:00</output></div>
+<div class="export"><button id="export" type="button" class="solid" disabled>Xuất video</button><button id="cancel" type="button" hidden>Hủy</button><progress id="progress" value="0" max="1" hidden></progress><a id="download" hidden>Tải video</a><p id="exportStatus" role="status" class="status"></p></div>
+</section></div>
+<footer>Đây là luồng nhập kết quả, không gọi model từ VPS. Lưu file dự án để mở lại trên máy khác.</footer>
+</main></body></html>
