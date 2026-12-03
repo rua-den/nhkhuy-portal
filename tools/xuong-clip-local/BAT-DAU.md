@@ -39,8 +39,11 @@ Thêm `--voice-b` nếu có model thứ hai. Không dùng voice clone hay âm th
 - Mỗi lượt xuất có thẻ `run.json` ghi rõ ảnh nạp từ tệp hay ComfyUI, kịch bản từ tệp hay Ollama. Thư mục lưu storyboard, từng ảnh và MP4.
 - Để các cảnh cùng style, script lặp mô tả nhân vật và dùng chung bộ màu. Đây **không** phải khóa khuôn mặt; model có thể vẽ lệch mặt hoặc trang phục giữa các khung. Vẽ thử một cảnh trước rồi mới chạy đủ năm cảnh. Tool không tự đổi sang mẫu khác nếu model lỗi.
 
+## Mở kết quả trong Xưởng trên VPS
+Sau khi chạy, thư mục kết quả có `mo-trong-xuong.xuong.json`. Trên portal vào **Xưởng Clip → Gen Local → Mở gói .xuong.json**. Có thể sửa chữ, lưu bản chỉnh hoặc xuất lại. Ảnh và thoại ở trong tệp và trình duyệt, không upload lên VPS. Khi sửa lời thoại, tab gỡ đoạn tiếng cũ để tránh nội dung tiếng và chữ không khớp; sinh lại tiếng trên máy nếu cần.
+
 ## Đã kiểm tra ở đâu?
-Giao tiếp hai dịch vụ loopback được test bằng máy chủ mẫu. Đường ráp ảnh thật từ tệp và xuất MP4 có thoại Piper được thử trong môi trường dev. Chưa xác nhận ComfyUI vẽ thật bằng checkpoint/GPU của người dùng, chưa chạy launcher .cmd trên máy Windows và chưa tích hợp vào trang VPS.
+Giao tiếp hai dịch vụ loopback được test bằng máy chủ mẫu. Đường ráp ảnh thật từ tệp và xuất MP4 có thoại Piper được thử trong môi trường dev. Chưa xác nhận ComfyUI vẽ thật bằng checkpoint/GPU của người dùng, chưa chạy launcher .cmd trên máy Windows; luồng mở gói trong tab không gọi model.
 
 `python -m unittest discover -s . -p "test_*.py" -v`
 

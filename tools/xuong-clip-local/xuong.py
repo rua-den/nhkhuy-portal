@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render a new structured storyboard to a local, editable 9:16 clip."""
 import argparse
+import base64
 import json
 import os
 import re
@@ -185,14 +186,44 @@ def voice_generator(voice_a, voice_b):
             (b if shot["role"] == "B" else a).synthesize_wav(shot["line"], w, syn_config=SynthesisConfig(length_scale=.89))
     return voice
 
+def frame_splits(count, seconds):
+    frames=round(seconds*FPS)
+    weights=[4,4,5,5,7] if count==5 else [1]*count
+    return [round(frames*sum(weights[:i])/sum(weights)) for i in range(count+1)]
+
+def write_portal_bundle(plan, images, out, seconds):
+    bundle={"kind":"xuong-local-project","version":1,"title":plan["title"],"fps":FPS,"shots":[]}
+    mime={".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp"}
+    splits=frame_splits(len(images),seconds)
+    total=0
+
+    def media(file, media_type, cap):
+        nonlocal total
+        size=file.stat().st_size
+        if not 0<size<=cap or total+size>16_000_000:
+            raise ValueError("Gói mở trên portal vượt giới hạn. Giảm kích thước ảnh hoặc dùng clip.mp4 đã xuất.")
+        total+=size
+        return {"type":media_type,"bytes":base64.b64encode(file.read_bytes()).decode("ascii")}
+
+    for i,(shot, image) in enumerate(zip(plan["shots"],images)):
+        wav=out/f"{i+1:02}.wav"
+        item={"frames":splits[i+1]-splits[i],"label":shot["label"],"line":shot["line"],"motion":shot["motion"],
+              "image":media(image,mime[image.suffix],6_000_000)}
+        if wav.exists():
+            item["audio"]=media(wav,"audio/wav",3_000_000)
+        bundle["shots"].append(item)
+    dest=out/"mo-trong-xuong.xuong.json"
+    temp=dest.with_suffix(".pending")
+    temp.write_text(json.dumps(bundle,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    os.replace(temp,dest)
+    return dest
+
 def render(plan, images, out, seconds, ffmpeg, voice=None):
     final = out / "clip.mp4"
     with tempfile.TemporaryDirectory(prefix="xuong-render-",dir=out) as tmp:
         root = Path(tmp)
         parts = []
-        frames = round(seconds * FPS)
-        weights = [4, 4, 5, 5, 7] if len(images) == 5 else [1] * len(images)
-        splits = [round(frames*sum(weights[:i])/sum(weights)) for i in range(len(weights)+1)]
+        splits = frame_splits(len(images), seconds)
         for i, (shot, image) in enumerate(zip(plan["shots"],images), 1):
             print(f"Dựng cảnh {i}/{len(images)} · {shot['label']}", flush=True)
             length = splits[i]-splits[i-1]
@@ -330,6 +361,10 @@ def main():
               "style":style,"seed":seed,"seconds":a.seconds,"speech":"file" if a.audio_dir else "piper" if voice else "none"}
     (out/"run.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print("Xong: "+str(render(plan,images,out,a.seconds,binary,voice)))
+    try:
+        print("Mở trong portal: "+str(write_portal_bundle(plan,images,out,a.seconds)))
+    except ValueError as exc:
+        print(str(exc))
 
 if __name__=="__main__":
     try:
