@@ -1,0 +1,33 @@
+# Xưởng Clip 2D trên NHKHUY Portal
+
+Đăng nhập ở `/login.html` → Home → **Xưởng Clip 2D** (`/clip-studio/`). Home cũng có TT Request, Video Embed và Admin Console. Registry dịch vụ hiện tại vẫn ở dưới. Bản clip dùng đúng phiên owner của portal.
+
+## MVP
+- Chọn **Server sập lúc nửa đêm** hoặc nhập prompt. Kịch bản kiểu mẫu gồm 5 cảnh, 15–40 giây; có thể khai báo `Tiêu đề:`, `Mở đầu:`, `Thoại 1:` ... `Thoại 5:` và `Câu kết:`.
+- Mở **Chỉnh trước khi xuất** để sửa thoại/nội dung, preview, tua, lưu hoặc mở lại JSON của MVP. Các bối cảnh đi phượt cũ vẫn dùng được. Cảnh ca trực: phòng đêm, điện thoại rung, hai người nhìn dashboard, bàn phím, màn hình xanh.
+- Dựng 720×1280 trong tab hiện tại bằng Canvas + MediaRecorder; ưu tiên MP4 nếu trình duyệt hỗ trợ cấu hình tương ứng, nếu không dùng WebM. Giữ tab ở phía trước trong lúc xuất; mất khoảng bằng thời lượng clip, tốc độ thực tế phụ thuộc máy. Lời thoại là chữ, không phải giọng AI. Video thường có nhạc nền; nếu trình duyệt không đọc được nhạc vẫn có thể xuất video câm và báo rõ.
+- VPS chỉ phục vụ HTML và tài nguyên tĩnh sau đăng nhập. Prompt, kịch bản và video không upload. Không thêm API dựng clip, dịch vụ con, FFmpeg, thư viện npm runtime, cấu hình proxy hay migration. Font con Noto và giấy phép ở `public/clip-studio/fonts/`; nhạc là bản nén của nhạc nền Xưởng Clip MVP.
+
+## Kiểm thử trên máy dev
+Chạy `npm run check && npm test`. Để bấm luồng thật, dùng Node 22 theo `package.json` và một DB riêng:
+
+```bash
+export HOST=127.0.0.1 PORT=4189 PORTAL_COOKIE_SECURE=false
+export PORTAL_DATA_DIR="$(mktemp -d)"
+npm run admin:bootstrap -- owner
+npm start
+```
+
+Để chạy smoke tự động, nhập mật khẩu chỉ dành cho fixture local là `clip-studio-smoke-test-only` ở bước bootstrap trên. Trong terminal khác, cài Playwright vào thư mục tạm (không đổi dependency của portal):
+
+```bash
+BROWSER_DEPS="$(mktemp -d)"
+npm install --prefix "$BROWSER_DEPS" playwright
+"$BROWSER_DEPS/node_modules/.bin/playwright" install chromium
+PLAYWRIGHT_MODULE="$BROWSER_DEPS/node_modules/playwright" node scripts/smoke-clip-studio.cjs
+```
+
+Script kiểm tra login → Home → Clip Studio, nhãn app, bố cục mobile, 5 khung khác nhau, lưu/mở JSON, hủy xuất và tải một video 15 giây thật. Kết quả mặc định ở `/tmp/clip-studio-smoke`. Có thể dùng `CHROMIUM_PATH` trỏ tới Chrome/Chromium đã cài.
+
+## Sau khi chủ repo duyệt triển khai
+Workflow CD của portal chỉ kích hoạt deploy từ `main` khi cờ production hiện hành bật. Không cần thay Caddy hay thêm tiến trình riêng. Kiểm tra `/api/health`, đăng nhập bằng tài khoản owner, xác nhận Home → Clip Studio, rồi xuất clip mẫu 15 giây. Browser smoke tự động ở trên chỉ nhắm localhost với DB test, không dùng credential production.

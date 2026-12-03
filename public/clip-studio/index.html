@@ -1,0 +1,19 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Xưởng Clip 2D</title><link rel="stylesheet" href="/clip-studio/style.css"><script defer src="/clip-studio/plan.js"></script><script defer src="/clip-studio/engine.js"></script><script defer src="/clip-studio/app.js"></script></head>
+<body><main>
+<nav class="breadcrumbs" aria-label="Vị trí"><a href="/">← Portal Home</a><span> / XƯỞNG CLIP 2D</span></nav>
+<header class="hero"><div class="eyebrow"><i></i> NHKHUY PORTAL / CLIP STUDIO</div><h1>Xưởng Clip <em>2D</em></h1><p>Từ ý tưởng đến video dọc 5 cảnh. Dựng ngay trên trình duyệt, không cần API key.</p></header>
+<div class="layout">
+<section class="panel compose"><div class="eyebrow">01 / KỊCH BẢN</div><h2>Hôm nay dựng gì?</h2>
+<label for="prompt">Ý tưởng của bạn</label><textarea id="prompt" maxlength="1800" rows="4"></textarea>
+<div class="chips" aria-label="Prompt mẫu"><button type="button" data-example="oncall">Server sập lúc nửa đêm</button><button type="button" data-example="mountain">Săn mây</button><button type="button" data-example="forest">Đi rừng</button><button type="button" data-example="coast">Ra biển</button><button type="button" data-example="city">Phố đêm</button></div>
+<button id="plan" class="solid">Tạo kịch bản</button><p id="status" role="status" class="status"></p>
+<details><summary>Chỉnh trước khi xuất</summary><div id="fields"></div>
+<div class="row utilities"><button id="savePlan" type="button">Lưu JSON</button><label class="upload">Mở JSON<input type="file" id="loadPlan" accept=".json,application/json" aria-label="Mở kịch bản JSON"></label></div>
+</details></section>
+<section class="panel preview"><div class="eyebrow">02 / PHÒNG CHIẾU</div><div class="previewTitle"><h2>Xem thử</h2><span class="badge">9:16 · 720p</span></div>
+<canvas width="720" height="1280" aria-label="Khung hình xem thử"></canvas>
+<div class="row controls"><button id="play" aria-label="Phát hoặc tạm dừng">▶ Phát</button><input type="range" id="seek" min="0" max="26" step=".04" value="0" aria-label="Tua video"><output id="time">0:00 / 0:26</output></div>
+<div class="export"><button id="export" class="solid" disabled>Xuất video</button><button id="cancelExport" type="button" hidden>Hủy xuất</button><progress id="progress" value="0" max="1" hidden></progress><a id="download" hidden>Tải video</a><p id="exportStatus" role="status" class="status"></p></div>
+</section></div>
+<footer>MVP dùng mẫu dựng sẵn. Nhạc nền có sẵn, lời thoại dạng chữ. Prompt và video không gửi lên VPS.</footer>
+</main></body></html>

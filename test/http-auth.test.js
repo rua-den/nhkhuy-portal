@@ -15,7 +15,7 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const privateApi=await fetch(base+'/api/services');assert.equal(privateApi.status,401);
   const ttReqApiDenied=await fetch(base+'/api/tt-req/jobs');assert.equal(ttReqApiDenied.status,401);
   const ttReqPageDenied=await fetch(base+'/tt-req/',{redirect:'manual'});assert.equal(ttReqPageDenied.status,302);assert.equal(ttReqPageDenied.headers.get('location'),'/login.html');
-  for(const route of ['/','/index.html','/app.js','/admin.html']){const response=await fetch(base+route,{redirect:'manual'});assert.equal(response.status,302,route+' must be private');assert.equal(response.headers.get('location'),'/login.html')}
+  for(const route of ['/','/index.html','/app.js','/admin.html','/clip-studio','/clip-studio/','/clip-studio/plan.js','/clip-studio/score.ogg']){const response=await fetch(base+route,{redirect:'manual'});assert.equal(response.status,302,route+' must be private');assert.equal(response.headers.get('location'),'/login.html')}
   const loginPage=await fetch(base+'/login.html');assert.equal(loginPage.status,200);
   const loginScript=await fetch(base+'/login.js');assert.equal(loginScript.status,200);
   const stylesheet=await fetch(base+'/styles.css');assert.equal(stylesheet.status,200);
@@ -25,6 +25,17 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];assert.match(login.headers.get('set-cookie'),/HttpOnly/);assert.match(login.headers.get('set-cookie'),/SameSite=Lax/);
   const me=await fetch(base+'/api/auth/me',{headers:{cookie}});assert.equal(me.status,200);const session=await me.json();assert.equal(session.user.username,'owner');
   const pageAllowed=await fetch(base+'/',{headers:{cookie},redirect:'manual'});assert.equal(pageAllowed.status,200);
+  const home=await pageAllowed.text();
+  for(const route of ['/clip-studio/','/tt-req/','/video.html','/admin.html']) assert.ok(home.includes('href="'+route+'"'),route+' must be discoverable on Home');
+  const studioRedirect=await fetch(base+'/clip-studio',{headers:{cookie},redirect:'manual'});assert.equal(studioRedirect.status,302);assert.equal(studioRedirect.headers.get('location'),'/clip-studio/');
+  const studio=await fetch(base+'/clip-studio/',{headers:{cookie}});assert.equal(studio.status,200);assert.match(await studio.text(),/Xưởng Clip/);
+  assert.equal(studio.headers.get('cache-control'),'private, no-cache');
+  for(const [file,type] of [['plan.js','text/javascript'],['app.js','text/javascript'],['engine.js','text/javascript'],['style.css','text/css'],['score.ogg','audio/ogg'],['fonts/NotoSans-Bold.woff','font/woff']]){
+   const asset=await fetch(base+'/clip-studio/'+file,{headers:{cookie}});
+   assert.equal(asset.status,200,file);
+   assert.ok(asset.headers.get('content-type').startsWith(type));
+   await asset.arrayBuffer();
+  }
   const ownerServices=await fetch(base+'/api/services',{headers:{cookie}});
   assert.equal(ownerServices.status,200);
   const playroom=(await ownerServices.json()).filter(service=>service.id==='playroom');
