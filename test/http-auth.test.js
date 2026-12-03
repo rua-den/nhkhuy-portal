@@ -15,7 +15,7 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const privateApi=await fetch(base+'/api/services');assert.equal(privateApi.status,401);
   const ttReqApiDenied=await fetch(base+'/api/tt-req/jobs');assert.equal(ttReqApiDenied.status,401);
   const ttReqPageDenied=await fetch(base+'/tt-req/',{redirect:'manual'});assert.equal(ttReqPageDenied.status,302);assert.equal(ttReqPageDenied.headers.get('location'),'/login.html');
-  for(const route of ['/','/index.html','/app.js','/admin.html','/clip-studio','/clip-studio/','/clip-studio/plan.js','/clip-studio/score.ogg']){const response=await fetch(base+route,{redirect:'manual'});assert.equal(response.status,302,route+' must be private');assert.equal(response.headers.get('location'),'/login.html')}
+  for(const route of ['/','/index.html','/app.js','/admin.html','/clip-studio','/clip-studio/','/clip-studio/plan.js','/clip-studio/score.ogg','/clip-studio/packs/cung-trang.json','/clip-studio/album/gym-hook.webp']){const response=await fetch(base+route,{redirect:'manual'});assert.equal(response.status,302,route+' must be private');assert.equal(response.headers.get('location'),'/login.html')}
   const loginPage=await fetch(base+'/login.html');assert.equal(loginPage.status,200);
   const loginScript=await fetch(base+'/login.js');assert.equal(loginScript.status,200);
   const stylesheet=await fetch(base+'/styles.css');assert.equal(stylesheet.status,200);
@@ -30,11 +30,13 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const studioRedirect=await fetch(base+'/clip-studio',{headers:{cookie},redirect:'manual'});assert.equal(studioRedirect.status,302);assert.equal(studioRedirect.headers.get('location'),'/clip-studio/');
   const studio=await fetch(base+'/clip-studio/',{headers:{cookie}});assert.equal(studio.status,200);assert.match(await studio.text(),/Xưởng Clip/);
   assert.equal(studio.headers.get('cache-control'),'private, no-cache');
-  for(const [file,type] of [['plan.js','text/javascript'],['app.js','text/javascript'],['engine.js','text/javascript'],['style.css','text/css'],['score.ogg','audio/ogg'],['fonts/NotoSans-Bold.woff','font/woff']]){
+  assert.match(studio.headers.get('permissions-policy'),/microphone=\(self\)/);
+  assert.match(pageAllowed.headers.get('permissions-policy'),/microphone=\(\)/);
+  for(const [file,type] of [['plan.js','text/javascript'],['scene-packs.js','text/javascript'],['dialogue.js','text/javascript'],['voices/moon-01.ogg','audio/ogg'],['packs/cung-trang.json','application/json'],['packs/khit-khi.json','application/json'],['album/gym-hook.webp','image/webp'],['app.js','text/javascript'],['engine.js','text/javascript'],['style.css','text/css'],['score.ogg','audio/ogg'],['fonts/NotoSans-Bold.woff','font/woff']]){
    const asset=await fetch(base+'/clip-studio/'+file,{headers:{cookie}});
    assert.equal(asset.status,200,file);
    assert.ok(asset.headers.get('content-type').startsWith(type));
-   await asset.arrayBuffer();
+   if(file.endsWith('.json'))assert.equal((await asset.json()).kind,'clip-scene-pack');else await asset.arrayBuffer();
   }
   const ownerServices=await fetch(base+'/api/services',{headers:{cookie}});
   assert.equal(ownerServices.status,200);

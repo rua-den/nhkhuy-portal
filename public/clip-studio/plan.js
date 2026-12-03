@@ -25,9 +25,9 @@ const captions={
  forest:{tag:'Đi chậm lại để nghe tiếng rừng.',stops:['Vào rừng','Qua lối nhỏ','Lạc một nhịp','Dừng chân','Khoảng trời mở'],lines:['Đi theo dấu đường, đừng rẽ vội.','Đường này đúng không vậy?','Đứng yên. Nghe tiếng chim kìa.','Nghỉ một chút rồi xem lại.','Bên kia hàng cây có ánh sáng!'],end:'Chậm mà tới.',out:'Về rồi vẫn nhớ tiếng rừng.'},
  city:{tag:'Một vòng qua những con phố chưa tỉnh.',stops:['Ra phố','Qua dãy đèn','Góc phố vắng','Tạt vào nghỉ','Thành phố thức giấc'],lines:['Giờ này phố vẫn còn ngủ.','Vậy mà quán kia sáng đèn rồi.','Chắc người ta dậy sớm hơn mình.','Dừng đây một chút nha.','Nắng tới trước cả tiếng còi xe.'],end:'Phố vừa thức.',out:'Có những buổi sáng đáng để đi một vòng.'}
 };
-function rule(prompt){
+function rule(prompt,selectedTheme){
  const s=prompt.toLowerCase();
- const theme=/server|máy chủ|on[ -]?call|dashboard/.test(s)?'oncall':/bãi biển|bờ biển|ven biển|sóng biển|hải đăng|biển lúc|ra biển/.test(s)?'coast':/rừng|cắm trại|trekking/.test(s)?'forest':/thành phố|phố đêm|đô thị|qua phố|phố cổ/.test(s)?'city':'mountain';
+ const theme=themes.includes(selectedTheme)?selectedTheme:/server|máy chủ|on[ -]?call|dashboard/.test(s)?'oncall':/bãi biển|bờ biển|ven biển|sóng biển|hải đăng|biển lúc|ra biển/.test(s)?'coast':/rừng|cắm trại|trekking/.test(s)?'forest':/thành phố|phố đêm|đô thị|qua phố|phố cổ/.test(s)?'city':'mountain';
  const b=captions[theme];
  const quoted=[...prompt.matchAll(/["“]([^"”]{1,120})["”]/gu)].map(x=>x[1]);
  const find=(key)=>prompt.match(new RegExp('(?:^|\\n)\\s*(?:'+key+')\\s*:\\s*([^\\n]+)','iu'))?.[1];

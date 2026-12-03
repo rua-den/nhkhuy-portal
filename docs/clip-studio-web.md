@@ -31,3 +31,30 @@ Script kiểm tra login → Home → Clip Studio, nhãn app, bố cục mobile, 
 
 ## Sau khi chủ repo duyệt triển khai
 Workflow CD của portal chỉ kích hoạt deploy từ `main` khi cờ production hiện hành bật. Không cần thay Caddy hay thêm tiến trình riêng. Kiểm tra `/api/health`, đăng nhập bằng tài khoản owner, xác nhận Home → Clip Studio, rồi xuất clip mẫu 15 giây. Browser smoke tự động ở trên chỉ nhắm localhost với DB test, không dùng credential production.
+
+## Gói cảnh JSON (v1)
+- Thử prompt: `Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây`. Gói **Cung Trăng** có cảnh sân bay, bay qua mây, đáp xuống, gặp chị Hằng và chú thỏ, nhìn Trái Đất. Prompt `Chú thỏ dẫn Rùa đi ngắm Trái Đất` chọn một cách ráp khác từ cùng bộ hình.
+- Nếu Xưởng không khớp được chủ đề với một gói hoặc mẫu, không thay bằng clip đèo núi. Luồng ghép vẫn dò cụm từ và chỉ dùng hình/động tác đã có, không sinh hình hoặc hiểu mọi chi tiết tự do trong prompt.
+- Vào **Gói cảnh JSON → Tải gói mẫu** để xem định dạng. Bản sao tùy chỉnh cần `kind: "clip-scene-pack"`, `version: 1`, `id` riêng, `title`, màu `accent` hex, `keywords` và 1–4 `stories`. Mỗi story có 5 shot với ID riêng và `act` thuộc danh sách Canvas hỗ trợ, 5 câu thoại và dòng mở/kết. Story đầu không có `match`; các story sau dùng `match` để chọn biến thể. Không nhúng mã, URL asset hay fetch ngoài qua JSON. Muốn có loại hình động tác mới thì thêm act đã review vào renderer.
+- Nạp gói tại **Gói cảnh JSON → Nạp gói cảnh**, tối đa 7 gói tùy chỉnh, 24 KB mỗi tệp. Gói được giữ trong trình duyệt đang dùng, không đồng bộ và không gửi lên VPS; có thể gỡ tại đây. JSON của kịch bản chứa luôn snapshot gói đang dùng để vẫn mở được trên máy khác. JSON cũ giữ nguyên tương thích.
+- Dùng `CLIP_SMOKE_MOON=1` với lệnh smoke ở trên để thử prompt thật, cảnh báo khi không khớp, nạp/gỡ gói, lưu/mở kịch bản và xuất clip Cung Trăng.
+
+## Lồng tiếng và kiểu cel cổ điển
+- Mở **Lồng tiếng Việt** để thu mic từng câu hoặc nạp WAV/MP3/M4A. Có thể nạp một lần các tệp mang tên `01.wav` tới `05.wav` (định dạng khác dùng cùng số). Mic chỉ được bật sau khi bấm Thu, riêng trang Xưởng, trên HTTPS hoặc localhost. File và mic được giải mã và trộn trong tab, không upload. Âm thanh gắn trong phiên này, không nằm trong JSON kịch bản. Sửa thoại thì nạp/thu lại câu đã sửa; âm quá dài sẽ được báo thay vì cắt giữa câu.
+- Với prompt mẫu **Cung Trăng**, bấm **Nạp thoại mẫu Cung Trăng** để thử 5 câu tiếng Việt đã tạo sẵn. Đổi **Phong cách hình ảnh → Hoạt hình cel cổ điển** để có nét viền dày, đạo cụ cỡ lớn, phản ứng phóng đại và squash/stretch. Preset này hiện áp dụng cho các act Cung Trăng (kể cả biến thể dùng cùng act). Nhân vật, hình và tiếng thoại đều là nội dung riêng, không lấy từ video tham chiếu.
+- Tạo giọng tự động cho kịch bản khác: lưu JSON, cài [Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) **trên máy làm clip**, tải model một lần, rồi chạy script. Ví dụ lệnh PowerShell dùng Python có sẵn:
+
+```powershell
+py -m pip install piper-tts==1.4.2
+py -m piper.download_voices vi_VN-vais1000-medium
+py scripts/clip-tts.py kich-ban-clip.json --voice-a vi_VN-vais1000-medium.onnx --out thoai
+```
+
+Script đọc model cục bộ, không gọi API. Có thể thêm `--voice-b` với đường dẫn model thứ hai cho nhân vật còn lại. Sau đó nạp cả 5 WAV vào Xưởng. Nếu thoại dài hơn ô thời gian, kéo dài clip hoặc sửa thoại ngắn hơn trước khi tạo lại.
+- Dùng `CLIP_SMOKE_VOICE=1` để smoke phần chọn cel, mở lại style từ JSON, nạp file thoại và xuất clip có 5 câu mẫu.
+
+## Anime mực tương phản
+Dùng gói Cung Trăng rồi chọn **Phong cách hình ảnh → Anime mực tương phản**, hoặc thêm dòng `Phong cách: Anime mực` vào prompt. Preset dùng nhân vật và hình vẽ riêng: đường nét góc cạnh, mảng bóng xanh chàm, viền sáng cyan/tím, cận mặt và lớp nét chuyển động. Ảnh tham chiếu không được nhúng hoặc tải lên VPS. Kiểu này dùng lại cảnh và thoại của gói, không đổi kịch bản, không phải model sinh hình từ prompt. Bản MVP chưa vẽ nhân vật hay hành động chỉ vì chúng xuất hiện trong prompt. Với nội dung mới, trước hết cần gói cảnh hoặc khung hình mới; có thể thử tạo khung đó bằng model trên máy làm clip ở một luồng riêng. Dùng `CLIP_SMOKE_ANIME=1` để thử prompt, đổi kiểu, lưu/mở lại JSON rồi xuất 5 câu thoại.
+
+## Khít & Khỉ / Album ảnh thể thao
+Chọn **Khít & Khỉ · Cầu cuối** ở nhóm prompt mẫu, hoặc nhập `Hai bạn tên Khít và Khỉ chơi cầu lông. Cầu cuối, Khỉ bỏ điểm để đỡ Khít khỏi ngã vào ghế. 25 giây.` Xưởng chọn gói **Cầu cuối**: mở ngay lúc suýt ngã, tua về điểm 20–20, trượt chân, cứu bạn, rồi mới chốt điểm. Nhịp cắt và ghi chú album được dựng từ sáu khung ảnh nguyên bản, với chuyển động camera nhẹ, tiếng vợt và tiếng giày. Không phải nhân vật chuyển động toàn thân hay video sinh từ prompt tự do. Bấm **Lồng tiếng Việt → Nạp thoại mẫu Cầu cuối** để nghe năm câu; có thể thu hoặc nạp tiếng khác. Ảnh đính kèm dùng làm hướng tham chiếu, không được đóng vào repo. Ảnh dựng thử, thoại và hiệu ứng được phát/xuất trong trình duyệt không cần model trên VPS.
