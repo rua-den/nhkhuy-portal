@@ -21,7 +21,8 @@ def main():
     from piper import PiperVoice, SynthesisConfig
     main_voice = PiperVoice.load(str(args.voice_a))
     secondary = PiperVoice.load(str(args.voice_b)) if args.voice_b else main_voice
-    roles = [0, 1, 0, 0, 1] if plan.get("scenePack") else [0, 1, 0, 1, 0]
+    roles = ([1, 0, 1, 0, 1] if plan.get("visualStyle") == "photo-album"
+             else [0, 1, 0, 0, 1] if plan.get("scenePack") else [0, 1, 0, 1, 0])
     args.out.mkdir(parents=True, exist_ok=True)
     targets = [args.out / f"{i:02d}.wav" for i in range(1, 6)]
     if any(target.exists() for target in targets):

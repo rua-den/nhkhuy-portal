@@ -5,13 +5,14 @@ const texts={
  theme:'Bối cảnh',weather:'Thời tiết',prop:'Đạo cụ cận cảnh',ride:'Di chuyển'};
 const options={theme:{mountain:'Đèo núi',coast:'Ven biển',forest:'Rừng',city:'Phố',oncall:'Ca trực đêm'},weather:{fog:'Sương mù',rain:'Mưa',clear:'Trời quang'},prop:{coffee:'Cà phê',map:'Bản đồ',lantern:'Đèn lồng'},ride:{motorbike:'Xe máy',walk:'Đi bộ'}};
 const samples={
+ gym:'Hai bạn tên Khít và Khỉ chơi cầu lông. Cầu cuối, Khỉ bỏ điểm để đỡ Khít khỏi ngã vào ghế. 25 giây.',
  moon:'Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây',
  oncall:'Tiêu đề: Nửa đêm, server báo sập\nHai bạn tên Nam và Bình trực đêm. Điện thoại báo server sập, Nam chạy tới máy, Bình thấy ổ đĩa đầy vì log. Đọc lại log, dọn log cũ, khởi động lại và kiểm tra dashboard xanh. 20 giây.\nCâu kết: Server lên. Tao chưa ngủ.',
  mountain:'Làm clip về hai bạn Nam và Bình đi phượt săn mây trên đèo, gặp sương mù, dừng uống cà phê rồi trời quang. 26 giây.',
  forest:'Tiêu đề: Lối nhỏ trong rừng\nHai bạn tên Linh và Mai đi bộ qua rừng gặp mưa, dừng xem bản đồ. 30 giây.\nThoại 2: Khoan, mình vừa đi qua đây rồi mà.\nCâu kết: Chậm mà tới.',
  coast:'Tiêu đề: Gió mặn đầu ngày\nHai bạn tên An và Vy đi xe máy ven biển lúc trời quang. Dừng cà phê ngắm sóng. 24 giây.',
  city:'Tiêu đề: Thành phố chưa ngủ\nHai bạn đi bộ qua phố đêm, trời mưa, trú dưới đèn lồng. 28 giây.\nThoại 4: Chờ mưa ngớt rồi đi tiếp nha.'};
-const builtInId='cung-trang',storageKey='nhkhuy.clip-scene-packs.v1';
+const builtInId='cung-trang',gymId='khit-khi',isBuiltIn=id=>id===builtInId||id===gymId,storageKey='nhkhuy.clip-scene-packs.v1';
 const packs=[];
 try{
  const saved=localStorage.getItem(storageKey);
@@ -19,11 +20,11 @@ try{
   const parsed=JSON.parse(saved);
   if(Array.isArray(parsed))for(const raw of parsed.slice(0,7))try{
    const pack=ClipScenePacks.validate(raw);
-   if(pack.id!==builtInId&&!packs.some(x=>x.id===pack.id))packs.push(pack);
+   if(!isBuiltIn(pack.id)&&!packs.some(x=>x.id===pack.id))packs.push(pack);
   }catch{ /* An invalid stored pack does not block the studio. */ }
  }
 }catch{ /* Private browsing can disable local storage. */ }
-let readyToExport=false;
+let readyToExport=false,albumReady=false;
 let plan=null, playing=false, raf=0, offset=0, mark=0;
 const canvas=$('canvas'), exportButton=$('#export'), cancelButton=$('#cancelExport');
 const supported=typeof MediaRecorder!=='undefined'&&typeof canvas.captureStream==='function';
@@ -38,10 +39,12 @@ function stopPreviewMix(){previewMix?.stop();previewMix=null;}
 function renderVoiceRows(){
  voiceButtons.replaceChildren();
  $('#dialogue-tools').hidden=!plan;
- $('#styleWrap').hidden=!plan?.scenePack;
+ $('#styleWrap').hidden=!plan?.scenePack||plan.visualStyle==='photo-album';
  if(plan)$('#visualStyle').value=plan.visualStyle||'';
  if(!plan)return;
- $('#sampleVoices').hidden=!sampleForPlan();
+ const sample=sampleForPlan();
+ $('#sampleVoices').hidden=!sample;
+ if(sample)$('#sampleVoices').textContent=sample==='gym'?'Nạp thoại mẫu Cầu cuối':'Nạp thoại mẫu Cung Trăng';
  for(let i=0;i<5;i++){
   const cue=ClipDialogue.cue(plan,i),row=make('div'),name=plan.names[cue.speaker],entry=voices[i];
   row.className='voice-row';
@@ -74,14 +77,15 @@ function renderVoiceRows(){
  }
 }
 $('#visualStyle').onchange=event=>{
- if(!plan?.scenePack)return;
+ if(!plan?.scenePack||plan.visualStyle==='photo-album')return;
  if(Object.hasOwn(ClipScenePacks.visualStyles,event.target.value))plan.visualStyle=event.target.value;else delete plan.visualStyle;
  window.setPlan(plan);draw(now());
 };
 function sampleForPlan(){
- const s=plan?.scenePack, builtIn=packs.find(p=>p.id===builtInId);
- return s?.pack.id===builtInId&&s.storyId==='gap-chi-hang'&&builtIn&&
-   plan.lines.every((line,i)=>line===builtIn.stories[0].lines[i]);
+ const s=plan?.scenePack, id=s?.pack.id;
+ const expected=id===gymId?'cau-cuoi':id===builtInId?'gap-chi-hang':null;
+ const script=expected&&s.storyId===expected?packs.find(p=>p.id===id)?.stories[0]:null;
+ return script&&plan.lines.every((line,i)=>line===script.lines[i])?(id===gymId?'gym':'moon'):null;
 }
 async function getVoiceContext(){
  if(!audioContext)throw Error('Trình duyệt chưa hỗ trợ lồng tiếng. Thử Chrome hoặc Edge.');
@@ -113,15 +117,15 @@ $('#loadVoices').onchange=event=>{
  if(files.length)try{void setVoices(ClipDialogue.numbered(files));}catch(error){status('#voiceStatus',error.message,true);}
 };
 $('#sampleVoices').onclick=async()=>{
- if(!sampleForPlan()||mic||recording)return;
+ const sample=sampleForPlan();if(!sample||mic||recording)return;
  const previous=plan;
  status('#voiceStatus','Đang tải 5 câu mẫu…');
  try{
   const files=await Promise.all(Array.from({length:5},async(_,i)=>{
-   const r=await fetch('./voices/moon-0'+(i+1)+'.ogg',{signal:AbortSignal.timeout(5000)});
+   const r=await fetch('./voices/'+sample+'-0'+(i+1)+'.ogg',{signal:AbortSignal.timeout(5000)});
    if(!r.ok)throw Error();return [i,await r.blob()];
   }));
-  if(plan===previous&&sampleForPlan())await setVoices(new Map(files));
+  if(plan===previous&&sampleForPlan()===sample)await setVoices(new Map(files));
  }catch{if(plan===previous)status('#voiceStatus','Không tải được thoại mẫu.',true);}
 };
 function finishMic(){
@@ -173,7 +177,7 @@ function syncAudio(t){
  const token=++playGeneration;stopPreviewMix();music.pause();
  const hasVoice=voices.some(Boolean);
  if(Number.isFinite(music.duration)){music.volume=hasVoice?.24:.60;music.currentTime=t%music.duration;music.play().catch(()=>{});}
- if(hasVoice)void getVoiceContext().then(ctx=>{
+ if(hasVoice||plan.visualStyle==='photo-album')void getVoiceContext().then(ctx=>{
   if(playing&&playGeneration===token)previewMix=ClipDialogue.schedule(ctx,ctx.destination,plan,voices.map(x=>x?.buffer),null,now());
  }).catch(()=>{});
 }
@@ -182,7 +186,7 @@ function toggle(){if(!plan||mic)return;if(playing){stop();return;}if(offset>=pla
 function setPlanControls(hasPlan) {
  $('#no-preview').hidden=hasPlan;canvas.hidden=!hasPlan;
  for(const el of [$('#play'),$('#seek'),$('#savePlan')])el.disabled=!hasPlan;
- exportButton.disabled=!hasPlan||!readyToExport;
+ exportButton.disabled=!hasPlan||!readyToExport||(plan.visualStyle==='photo-album'&&!albumReady);
 }
 function discardPreview() {
  stop(true);resetVoices();offset=0;plan=null;window.setPlan(null);renderVoiceRows();$('#fields').replaceChildren();
@@ -227,7 +231,7 @@ function buildFields(){
  const story=make('details');story.className='linebox';story.append(make('summary','Nhãn cảnh, lời thoại và đoạn kết'));
  const grid=make('div');grid.className='fieldgrid';
  for(let i=0;i<5;i++)grid.append(field('stops',{idx:i,label:'Tên cảnh '+(i+1)}));
- for(let i=0;i<5;i++)grid.append(field('lines',{idx:i,label:['Thoại cảnh 2','Thoại cảnh 3 · câu 1','Thoại cảnh 3 · câu 2','Thoại cảnh 4','Thoại cảnh 5'][i],wide:true}));
+ for(let i=0;i<5;i++)grid.append(field('lines',{idx:i,label:(plan.visualStyle==='photo-album'?['Thoại cảnh 1','Thoại cảnh 2','Thoại cảnh 3','Thoại cảnh 4','Thoại cảnh 5']:['Thoại cảnh 2','Thoại cảnh 3 · câu 1','Thoại cảnh 3 · câu 2','Thoại cảnh 4','Thoại cảnh 5'])[i],wide:true}));
  grid.append(field('ending',{wide:true}),field('outro',{wide:true}));story.append(grid);root.append(story);showTravelFields();
 }
 $('#play').onclick=toggle;
@@ -244,6 +248,7 @@ $('#plan').onclick=()=>{
  }
  assign(result.plan);
  const style=result.plan.visualStyle?ClipScenePacks.visualStyles[result.plan.visualStyle]:null;
+ if(result.plan.visualStyle==='photo-album'&&!albumReady){status('#status','Đã khớp kịch bản nhưng chưa tải đủ ảnh. Tải lại trang trước khi xuất.',true);return;}
  status('#status',result.label?'Đã dựng 5 cảnh từ gói '+result.label+(style?' · '+style:'')+'.':
   result.styleUnavailable?'Đã dùng mẫu hiện có. Kiểu hình được yêu cầu hiện chỉ có ở gói Cung Trăng.':'Đã dựng 5 cảnh từ mẫu. Mở mục Chỉnh trước khi xuất để sửa.');
 };
@@ -255,7 +260,7 @@ $('#loadPlan').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(
 
 function savePacks(){
  try{
-  const local=packs.filter(x=>x.id!==builtInId);
+  const local=packs.filter(x=>!isBuiltIn(x.id));
   if(local.length)localStorage.setItem(storageKey,JSON.stringify(local));
   else localStorage.removeItem(storageKey);
   return true;
@@ -266,8 +271,8 @@ function listPacks(){
  list.replaceChildren();
  if(!packs.length){list.textContent='Chưa có gói JSON nào.';return;}
  for(const pack of packs){
-  const row=make('li');row.append(make('span',pack.title+(pack.id===builtInId?' · có sẵn':'')));
-  if(pack.id!==builtInId){
+  const row=make('li');row.append(make('span',pack.title+(isBuiltIn(pack.id)?' · có sẵn':'')));
+  if(!isBuiltIn(pack.id)){
    const remove=make('button','Gỡ');remove.type='button';remove.setAttribute('aria-label','Gỡ '+pack.title);
    remove.onclick=()=>{
     const index=packs.indexOf(pack);if(index>=0)packs.splice(index,1);
@@ -284,7 +289,7 @@ $('#loadPack').onchange=async event=>{
  if(!file)return;
  try{
   if(file.size>24000)throw Error('Gói cảnh vượt quá 24 KB.');
-  if(packs.filter(x=>x.id!==builtInId).length>=7)throw Error('Đã nạp đủ 7 gói tùy chỉnh. Gỡ một gói trước khi nạp thêm.');
+  if(packs.filter(x=>!isBuiltIn(x.id)).length>=7)throw Error('Đã nạp đủ 7 gói tùy chỉnh. Gỡ một gói trước khi nạp thêm.');
   const pack=ClipScenePacks.validate(JSON.parse(await file.text()));
   if(packs.some(p=>p.id===pack.id))throw Error('Đã có gói trùng ID. Đổi id trong tệp và thử lại.');
   packs.push(pack);const saved=savePacks();listPacks();
@@ -336,7 +341,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&recording)stopRecording('Đã dừng vì tab bị ẩn. Giữ tab này mở khi xuất.');
 });
 exportButton.onclick=async()=>{
- if(!plan||!supported||recording||mic)return;
+ if(!plan||!supported||recording||mic||(plan.visualStyle==='photo-album'&&!albumReady))return;
  const voiceBuffers=voices.map(e=>e?.buffer);
  const bad=voiceBuffers.findIndex((buffer,i)=>buffer&&!ClipDialogue.speechWindow(plan,i,buffer.duration));
  if(bad!==-1){status('#exportStatus','Câu '+(bad+1)+' quá dài. Tăng thời lượng clip hoặc thu câu ngắn hơn.',true);return;}
@@ -357,7 +362,7 @@ exportButton.onclick=async()=>{
    } catch { /* Keep a usable silent export if the audio codec is unavailable. */ }
   }
   if(recording!==state||state.stopping)return;
-  if((song||voiceBuffers.some(Boolean))&&state.audio?.state==='running')destination=state.audio.createMediaStreamDestination();
+  if((song||voiceBuffers.some(Boolean)||plan.visualStyle==='photo-album')&&state.audio?.state==='running')destination=state.audio.createMediaStreamDestination();
   if(voiceBuffers.some(Boolean)&&!destination){stopRecording('Không mở được bộ trộn thoại. Thử tải lại trang.');return;}
   state.stream=canvas.captureStream(24);
   if(destination)for(const track of destination.stream.getAudioTracks())state.stream.addTrack(track);
@@ -390,11 +395,12 @@ exportButton.onclick=async()=>{
   if(recording===state)stopRecording('Không thể bắt đầu xuất video. Thử lại bằng Chrome hoặc Edge.');
  }
 };
-const builtInPack=fetch('./packs/cung-trang.json',{signal:AbortSignal.timeout(6000)})
+const builtInPack=file=>fetch('./packs/'+file+'.json',{signal:AbortSignal.timeout(6000)})
  .then(r=>{if(!r.ok)throw Error();return r.json();})
  .then(x=>{const pack=ClipScenePacks.validate(x);if(!packs.some(p=>p.id===pack.id))packs.unshift(pack);})
- .catch(()=>status('#packStatus','Không tải được gói Cung Trăng. Có thể nạp gói JSON thủ công.',true));
-Promise.all([builtInPack,document.fonts.load('700 26px "Noto Sans"').catch(()=>{}),document.fonts.load('700 36px "Noto Serif"').catch(()=>{})])
+ .catch(()=>status('#packStatus','Không tải được gói sẵn. Có thể nạp gói JSON thủ công.',true));
+const loadPhotos=window.loadAlbum().then(()=>{albumReady=true;}).catch(()=>{albumReady=false;});
+Promise.all([builtInPack('cung-trang'),builtInPack('khit-khi'),loadPhotos,document.fonts.load('700 26px "Noto Sans"').catch(()=>{}),document.fonts.load('700 36px "Noto Serif"').catch(()=>{})])
  .then(()=>{
   listPacks();
   readyToExport=supported&&chooseMime(false).length>0;

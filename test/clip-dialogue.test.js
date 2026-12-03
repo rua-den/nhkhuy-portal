@@ -5,6 +5,7 @@ const p={duration:26,scenePack:{},theme:'mountain'};
 test('speech windows track scene and speaker, with guarded speed fitting',()=>{
  assert.deepEqual(cue(p,1),{speaker:1,start:8,end:10.85,seconds:10.85-8});
  assert.equal(cue(p,4).speaker,1);
+ assert.deepEqual(cue({...p,visualStyle:'photo-album'},0),{speaker:1,start:.22,end:4,seconds:4-.22});
  assert.equal(cue({duration:26,theme:'oncall'},4).end,20.4);
  assert.equal(speechWindow(p,1,2).rate,1);
  assert.ok(speechWindow(p,1,3.3).rate>1);

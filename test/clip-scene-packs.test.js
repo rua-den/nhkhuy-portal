@@ -43,3 +43,13 @@ test('Anime mực matches explicit style prompts and survives local project JSON
  assert.equal(cleanPlan({...plan,visualStyle:'https://example.org/script.js'}).visualStyle,undefined);
  assert.equal(select('Clip đi chơi trong rừng.\nPhong cách: anime mực',[moon]).styleUnavailable,true);
 });
+
+test('Cầu cuối có bộ nhân vật riêng, mở bằng cú suýt ngã rồi tua lại',()=>{
+ const gym=validate(require('../public/clip-studio/packs/khit-khi.json'));
+ const {plan}=select('Khít và Khỉ chơi cầu lông. 25 giây.',[moon,gym]);
+ assert.equal(plan.visualStyle,'photo-album');
+ assert.deepEqual(plan.names,['Khít','Khỉ']);
+ assert.equal(plan.scenePack.pack.stories[0].shots[0].act,'gym-hook');
+ assert.equal(plan.scenePack.pack.stories[0].shots[1].label,'5 giây trước');
+ assert.deepEqual(cleanPlan(JSON.parse(JSON.stringify(plan))),plan);
+});

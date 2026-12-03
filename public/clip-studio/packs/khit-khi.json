@@ -1,0 +1,31 @@
+{
+  "kind":"clip-scene-pack",
+  "version":1,
+  "id":"khit-khi",
+  "title":"Khít & Khỉ · Cầu cuối",
+  "cast":["Khít","Khỉ"],
+  "accent":"#f8d4bc",
+  "keywords":["khít và khỉ","cầu cuối","quả cầu cuối","cầu lông","nhà thi đấu"],
+  "stories":[{
+    "id":"cau-cuoi",
+    "match":[],
+    "title":"Cầu cuối",
+    "tagline":"Hai mươi đều. Một quả cầu, một cái ghế.",
+    "ending":"Khỉ: +1 điểm. Khít: lưng còn nguyên.",
+    "outro":"KHÍT & KHỈ / 01",
+    "shots":[
+      {"id":"dung-lao","act":"gym-hook","label":"Bỏ cầu!"},
+      {"id":"hai-muoi-deu","act":"gym-rally","label":"5 giây trước"},
+      {"id":"lao-theo","act":"gym-slide","label":"Thêm một bước"},
+      {"id":"cai-ghe","act":"gym-rescue","label":"Bỏ cầu, bắt bạn"},
+      {"id":"tinh-diem","act":"gym-payoff","label":"Tính điểm"}
+    ],
+    "lines":[
+      "Khít! Bỏ cầu! Cái ghế!",
+      "Hai mươi đều. Quả này tao lấy!",
+      "Khoan! Đừng lùi nữa!",
+      "Ủa, sao mày không đập nốt?",
+      "Cầu rơi thì nhặt. Mày rơi ai nhặt?"
+    ]
+  }]
+}

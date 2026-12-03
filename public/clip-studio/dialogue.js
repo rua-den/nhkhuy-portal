@@ -1,10 +1,10 @@
 'use strict';
 (()=>{
-const marks=Object.freeze({classic:[4,8,10.55,13,17,21.2],oncall:[4,8,10.55,13,17,20.4],pack:[4,8,10.85,13,17,22.04]});
-function kind(plan){return plan.scenePack?'pack':plan.theme==='oncall'?'oncall':'classic';}
+const marks=Object.freeze({classic:[4,8,10.55,13,17,21.2],oncall:[4,8,10.55,13,17,20.4],pack:[4,8,10.85,13,17,22.04],gym:[.22,4,8,13,17,21.35]});
+function kind(plan){if(plan.visualStyle==='photo-album')return 'gym';return plan.scenePack?'pack':plan.theme==='oncall'?'oncall':'classic';}
 function cue(plan,index){
  const key=kind(plan), t=marks[key], k=plan.duration/26;
- const speaker=(key==='pack'?[0,1,0,0,1]:[0,1,0,1,0])[index];
+ const speaker=(key==='gym'?[1,0,1,0,1]:key==='pack'?[0,1,0,0,1]:[0,1,0,1,0])[index];
  const start=t[index]*k, end=t[index+1]*k;
  return {speaker,start,end,seconds:end-start};
 }
@@ -22,6 +22,21 @@ function numbered(files){
   result.set(Number(m[1])-1,f);
  }
  return result;
+}
+const gymHits=[[3.82,'flip',.28],[6.25,'tap',.44],[9.2,'skid',.34],[12.92,'tap',.26],[22.12,'bell',.23]];
+function foley(ctx,type){
+ const seconds={flip:.24,tap:.12,skid:.42,bell:.6}[type],rate=ctx.sampleRate,n=Math.floor(rate*seconds);
+ const b=ctx.createBuffer(1,n,rate),data=b.getChannelData(0);
+ let seed=623198,previous=0;
+ for(let i=0;i<n;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const t=i/rate,noise=seed/2147483648-1,high=noise-previous*.82;previous=noise;
+  if(type==='tap')data[i]=(.35*high+.75*Math.sin(t*1650*Math.PI*2))*Math.exp(-t*69)*Math.min(1,t*750);
+  else if(type==='skid')data[i]=(.20*high+.54*Math.sin((740-740*t)*t*Math.PI*2))*Math.min(1,t*60)*Math.exp(-t*7);
+  else if(type==='flip')data[i]=high*.45*Math.sin(Math.PI*t/seconds)**3;
+  else data[i]=(.52*Math.sin(2*Math.PI*1044*t)+.24*Math.sin(2*Math.PI*1566*t))*Math.exp(-t*9)*Math.min(1,t*230);
+ }
+ return b;
 }
 function schedule(ctx,destination,plan,buffers,song=null,offset=0){
  const nodes=[], base=ctx.currentTime+.035;
@@ -46,6 +61,12 @@ function schedule(ctx,destination,plan,buffers,song=null,offset=0){
   source.connect(gain).connect(master);
   source.start(base+Math.max(0,c.start-offset),skip*c.rate);
   nodes.push(source);
+ }
+ if(kind(plan)==='gym')for(const [at,name,volume] of gymHits){
+  const when=at*plan.duration/26,buffer=foley(ctx,name),skip=Math.max(0,offset-when);
+  if(skip>=buffer.duration)continue;
+  const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=volume;
+  src.connect(gain).connect(master);src.start(base+Math.max(0,when-offset),skip);nodes.push(src);
  }
  return {lead:.035,count:cues.length,stop:()=>{
   for(const source of nodes){try{source.stop();}catch{}source.disconnect();}

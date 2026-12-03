@@ -3,9 +3,10 @@
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const lunar=require('../public/clip-studio/packs/cung-trang.json');
+const testGym=process.env.CLIP_SMOKE_GYM==='1';
 const testAnime=process.env.CLIP_SMOKE_ANIME==='1';
-const testVoice=testAnime||process.env.CLIP_SMOKE_VOICE==='1';
-const testMoon=testVoice||process.env.CLIP_SMOKE_MOON==='1';
+const testVoice=testGym||testAnime||process.env.CLIP_SMOKE_VOICE==='1';
+const testMoon=!testGym&&(testVoice||process.env.CLIP_SMOKE_MOON==='1');
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -36,7 +37,14 @@ async function main(){
   await page.getByRole('link',{name:/Xưởng Clip 2D/}).click();
   await page.waitForURL(base+'/clip-studio/');
   await page.waitForFunction(()=>!document.querySelector('#export').disabled);
-  if(testMoon){
+  if(testGym){
+   await page.locator('[data-example=gym]').click();
+   await page.locator('#plan').click();
+   assert.match(await page.locator('#status').textContent(),/Cầu cuối/);
+   assert.equal(await page.locator('#seek').getAttribute('max'),'25');
+   assert.ok(await page.locator('#visualStyle').isHidden());
+   assert.ok(await page.locator('#export').isEnabled());
+  }else if(testMoon){
    await page.locator('#prompt').fill('Hai bạn du hành qua đáy đại dương và gặp cá voi.');
    await page.locator('#plan').click();
    assert.match(await page.locator('#status').textContent(),/Chưa có gói cảnh phù hợp/);
@@ -72,7 +80,7 @@ async function main(){
    await page.locator('#plan').click();
    assert.match(await page.locator('#status').textContent(),/Đã dựng 5 cảnh từ mẫu/);
   }
-  if(testVoice){
+  if(testVoice&&!testGym){
    if(testAnime)assert.equal(await page.locator('#visualStyle').inputValue(),'anime-ink');
    await page.locator('#visualStyle').selectOption('');
    const original=await page.locator('canvas').screenshot();
@@ -82,13 +90,13 @@ async function main(){
   const seek=page.locator('#seek');
   const setTime=async t=>seek.evaluate((slider,value)=>{slider.value=String(value);slider.dispatchEvent(new Event('input'));},t);
   const stages=[];
-  for(const t of (testMoon?[1.5,6,10,14.5,22]:[1,3,6,8.5,12])){
+  for(const t of ((testMoon||testGym)?[1.5,6,10,14.5,22]:[1,3,6,8.5,12])){
    await setTime(t);
    const png=await page.locator('canvas').screenshot({path:path.join(out,'shot-'+t+'.png')});
    stages.push(hash(png));
   }
   assert.equal(new Set(stages).size,5);
-  const motionStart=testMoon?6:3;
+  const motionStart=(testMoon||testGym)?6:3;
   await setTime(motionStart);
   const motion1=await page.locator('canvas').screenshot();
   await setTime(motionStart+.28);
@@ -98,7 +106,11 @@ async function main(){
   if(!testVoice)await page.getByLabel('Thoại cảnh 4',{exact:true}).fill(testMoon?'Chị Hằng ơi, tụi em đến rồi!':'Đã dọn log cũ.');
   const [json]=await Promise.all([page.waitForEvent('download'),page.locator('#savePlan').click()]);
   const saved=path.join(out,'plan.json');await json.saveAs(saved);
-  if(testMoon){
+  if(testGym){
+   const packed=require(saved);
+   assert.equal(packed.visualStyle,'photo-album');
+   assert.deepEqual(packed.names,['Khít','Khỉ']);
+  }else if(testMoon){
    const packed=require(saved);
    assert.equal(packed.scenePack.storyId,'gap-chi-hang');
    assert.deepEqual(packed.names,['Rùa','Nhi']);
@@ -113,7 +125,7 @@ async function main(){
   await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('Đã hủy'));
   // Export once for real, with the plan restored above.
   if(testVoice){
-   assert.equal(await page.locator('#visualStyle').inputValue(),testAnime?'anime-ink':'retro-cel');
+   if(!testGym)assert.equal(await page.locator('#visualStyle').inputValue(),testAnime?'anime-ink':'retro-cel');
    await page.getByText('Lồng tiếng Việt',{exact:true}).click();
    await page.getByRole('button',{name:'Thu mic câu 1',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đang thu câu 1'));
@@ -123,10 +135,10 @@ async function main(){
    await page.getByRole('button',{name:'Bỏ tiếng',exact:true}).click();
    const samples=path.join(__dirname,'../public/clip-studio/voices');
    await page.locator('#loadVoices').setInputFiles({
-    name:'01.ogg',mimeType:'audio/ogg',buffer:await require('node:fs/promises').readFile(path.join(samples,'moon-01.ogg'))
+    name:'01.ogg',mimeType:'audio/ogg',buffer:await require('node:fs/promises').readFile(path.join(samples,testGym?'gym-01.ogg':'moon-01.ogg'))
    });
    await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đã gắn 1 câu'));
-   await page.getByRole('button',{name:'Nạp thoại mẫu Cung Trăng'}).click();
+   await page.getByRole('button',{name:testGym?'Nạp thoại mẫu Cầu cuối':'Nạp thoại mẫu Cung Trăng'}).click();
    await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đã gắn 5 câu'));
   }
   await page.locator('#export').click();
