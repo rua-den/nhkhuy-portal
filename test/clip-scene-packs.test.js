@@ -35,3 +35,11 @@ test('Gói nhập JSON bị giới hạn về kích thước schema và loại h
  const clone=validate({...input,id:'vuon-sao',title:'Vườn Sao',keywords:['vườn sao'],stories:[input.stories[0]]});
  assert.equal(select('Dựng clip vườn sao',[moon,clone]).label,'Vườn Sao');
 });
+
+test('Anime mực matches explicit style prompts and survives local project JSON',()=>{
+ const {plan}=select('Hai bạn bay lên cung trăng. 25 giây.\nPhong cách: Anime mực',[moon]);
+ assert.equal(plan.visualStyle,'anime-ink');
+ assert.equal(cleanPlan(JSON.parse(JSON.stringify(plan))).visualStyle,'anime-ink');
+ assert.equal(cleanPlan({...plan,visualStyle:'https://example.org/script.js'}).visualStyle,undefined);
+ assert.equal(select('Clip đi chơi trong rừng.\nPhong cách: anime mực',[moon]).styleUnavailable,true);
+});

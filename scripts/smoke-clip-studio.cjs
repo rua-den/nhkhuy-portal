@@ -3,7 +3,8 @@
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const lunar=require('../public/clip-studio/packs/cung-trang.json');
-const testVoice=process.env.CLIP_SMOKE_VOICE==='1';
+const testAnime=process.env.CLIP_SMOKE_ANIME==='1';
+const testVoice=testAnime||process.env.CLIP_SMOKE_VOICE==='1';
 const testMoon=testVoice||process.env.CLIP_SMOKE_MOON==='1';
 const {createHash}=require('node:crypto');
 const path=require('node:path');
@@ -61,7 +62,7 @@ async function main(){
    assert.match(await page.locator('#status').textContent(),/từ gói Cung Trăng/,await page.locator('#pack-list').textContent());
    assert.equal(await page.locator('#fields input').first().inputValue(),'Chú thỏ dẫn đường');
    // Exact prompt from Huy, including its original duration.
-   await page.locator('#prompt').fill('Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây');
+   await page.locator('#prompt').fill('Hai bạn tên Rùa và Nhi cùng bay lên cung trăng, cùng thấy chị Hằng chú thỏ, 25 giây'+(testAnime?'\nPhong cách: Anime mực':''));
    await page.locator('#plan').click();
    assert.match(await page.locator('#status').textContent(),/từ gói Cung Trăng/);
    assert.equal(await page.locator('#seek').getAttribute('max'),'25');
@@ -72,8 +73,10 @@ async function main(){
    assert.match(await page.locator('#status').textContent(),/Đã dựng 5 cảnh từ mẫu/);
   }
   if(testVoice){
+   if(testAnime)assert.equal(await page.locator('#visualStyle').inputValue(),'anime-ink');
+   await page.locator('#visualStyle').selectOption('');
    const original=await page.locator('canvas').screenshot();
-   await page.locator('#visualStyle').selectOption('retro-cel');
+   await page.locator('#visualStyle').selectOption(testAnime?'anime-ink':'retro-cel');
    assert.notEqual(hash(original),hash(await page.locator('canvas').screenshot()));
   }
   const seek=page.locator('#seek');
@@ -110,7 +113,7 @@ async function main(){
   await page.waitForFunction(()=>document.querySelector('#exportStatus').textContent.includes('Đã hủy'));
   // Export once for real, with the plan restored above.
   if(testVoice){
-   assert.equal(await page.locator('#visualStyle').inputValue(),'retro-cel');
+   assert.equal(await page.locator('#visualStyle').inputValue(),testAnime?'anime-ink':'retro-cel');
    await page.getByText('Lồng tiếng Việt',{exact:true}).click();
    await page.getByRole('button',{name:'Thu mic câu 1',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Đang thu câu 1'));

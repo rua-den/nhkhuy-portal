@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
 const acts=Object.freeze(['moon-pad','moon-flight','moon-landing','moon-greeting','moon-rabbit','moon-earth']);
+const visualStyles=Object.freeze({'retro-cel':'Hoạt hình cel cổ điển','anime-ink':'Anime mực tương phản'});
 const runtime=globalThis.ClipPlanner||(typeof module==='object'&&module.exports?require('./plan.js'):null);
 const err=()=>new Error('Gói cảnh JSON không hợp lệ hoặc dùng loại cảnh chưa được hỗ trợ.');
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -47,7 +48,10 @@ const find=(prompt,label)=>prompt.match(new RegExp('(?:^|\\n)\\s*(?:'+label+')\\
 function select(prompt,packs) {
  prompt=prompt.normalize('NFC').trim();
  // Captions/ending cannot silently choose a conflicting storyboard.
- const topic=key(prompt.split('\n').filter(line=>!/^\s*(?:thoại \d|mở đầu|câu kết|kết)\s*:/iu.test(line)).join(' '));
+ const requested=key(find(prompt,'phong cách|style')||'');
+ const visualStyle=['anime mực','anime mực tương phản','anime ink','jjk','shounen'].includes(requested)?'anime-ink':
+  ['retro cel','hoạt hình cel cổ điển','cel cổ điển'].includes(requested)?'retro-cel':null;
+ const topic=key(prompt.split('\n').filter(line=>!/^\s*(?:thoại \d|mở đầu|câu kết|kết|phong cách|style)\s*:/iu.test(line)).join(' '));
  const picks=packs.flatMap(pack=>{
   const story=pack.stories.slice(1).find(s=>hit(topic,s.match));
   return story||hit(topic,pack.keywords)?[{pack,story:story||pack.stories[0]}]:[];
@@ -59,13 +63,13 @@ function select(prompt,packs) {
    title:find(prompt,'tiêu đề|tựa')||story.title,tagline:find(prompt,'mở đầu')||story.tagline,
    ending:find(prompt,'kết|câu kết')||story.ending,outro:story.outro,
    stops:story.shots.map(s=>s.label),lines:story.lines.map((line,i)=>find(prompt,'thoại '+(i+1))||quotes[i]||line)});
-  return {plan:{...plan,scenePack:{pack,storyId:story.id}},label:pack.title};
+  return {plan:{...plan,scenePack:{pack,storyId:story.id},...(visualStyle?{visualStyle}:{})},label:pack.title};
  }
  if(picks.length>1)return null;
  const themes=legacy.filter(([,pattern])=>pattern.test(topic)).map(([theme])=>theme);
  if(themes.length!==1)return null;
  const plan=runtime.rule(prompt,themes[0]);
- return {plan,label:null};
+ return {plan,label:null,styleUnavailable:Boolean(visualStyle)};
 }
 
 function cleanPlan(saved) {
@@ -74,9 +78,9 @@ function cleanPlan(saved) {
  if(!plain(saved.scenePack))throw err();
  const pack=validate(saved.scenePack.pack),storyId=slug(saved.scenePack.storyId);
  if(!pack.stories.some(s=>s.id===storyId))throw err();
- return {...plan,scenePack:{pack,storyId},...(saved.visualStyle==='retro-cel'?{visualStyle:'retro-cel'}:{})};
+ return {...plan,scenePack:{pack,storyId},...(Object.hasOwn(visualStyles,saved.visualStyle)?{visualStyle:saved.visualStyle}:{})};
 }
-const api={acts,validate,select,cleanPlan};
+const api={acts,visualStyles,validate,select,cleanPlan};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else globalThis.ClipScenePacks=api;
 })();

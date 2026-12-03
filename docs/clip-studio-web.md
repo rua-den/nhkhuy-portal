@@ -52,3 +52,6 @@ py scripts/clip-tts.py kich-ban-clip.json --voice-a vi_VN-vais1000-medium.onnx -
 
 Script đọc model cục bộ, không gọi API. Có thể thêm `--voice-b` với đường dẫn model thứ hai cho nhân vật còn lại. Sau đó nạp cả 5 WAV vào Xưởng. Nếu thoại dài hơn ô thời gian, kéo dài clip hoặc sửa thoại ngắn hơn trước khi tạo lại.
 - Dùng `CLIP_SMOKE_VOICE=1` để smoke phần chọn cel, mở lại style từ JSON, nạp file thoại và xuất clip có 5 câu mẫu.
+
+## Anime mực tương phản
+Dùng gói Cung Trăng rồi chọn **Phong cách hình ảnh → Anime mực tương phản**, hoặc thêm dòng `Phong cách: Anime mực` vào prompt. Preset dùng nhân vật và hình vẽ riêng: đường nét góc cạnh, mảng bóng xanh chàm, viền sáng cyan/tím, cận mặt và lớp nét chuyển động. Ảnh tham chiếu không được nhúng hoặc tải lên VPS. Kiểu này dùng lại cảnh và thoại của gói, không đổi kịch bản, không phải model sinh hình từ prompt. Bản MVP chưa vẽ nhân vật hay hành động chỉ vì chúng xuất hiện trong prompt. Với nội dung mới, trước hết cần gói cảnh hoặc khung hình mới; có thể thử tạo khung đó bằng model trên máy làm clip ở một luồng riêng. Dùng `CLIP_SMOKE_ANIME=1` để thử prompt, đổi kiểu, lưu/mở lại JSON rồi xuất 5 câu thoại.

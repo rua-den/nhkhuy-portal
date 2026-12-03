@@ -75,7 +75,7 @@ function renderVoiceRows(){
 }
 $('#visualStyle').onchange=event=>{
  if(!plan?.scenePack)return;
- if(event.target.value==='retro-cel')plan.visualStyle='retro-cel';else delete plan.visualStyle;
+ if(Object.hasOwn(ClipScenePacks.visualStyles,event.target.value))plan.visualStyle=event.target.value;else delete plan.visualStyle;
  window.setPlan(plan);draw(now());
 };
 function sampleForPlan(){
@@ -243,7 +243,9 @@ $('#plan').onclick=()=>{
   return;
  }
  assign(result.plan);
- status('#status',result.label?'Đã dựng 5 cảnh từ gói '+result.label+'.':'Đã dựng 5 cảnh từ mẫu. Mở mục Chỉnh trước khi xuất để sửa.');
+ const style=result.plan.visualStyle?ClipScenePacks.visualStyles[result.plan.visualStyle]:null;
+ status('#status',result.label?'Đã dựng 5 cảnh từ gói '+result.label+(style?' · '+style:'')+'.':
+  result.styleUnavailable?'Đã dùng mẫu hiện có. Kiểu hình được yêu cầu hiện chỉ có ở gói Cung Trăng.':'Đã dựng 5 cảnh từ mẫu. Mở mục Chỉnh trước khi xuất để sửa.');
 };
 $('#savePlan').onclick=()=>{if(!plan)return;const u=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='kich-ban-clip.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);};
 $('#loadPlan').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>24000)throw Error('Tệp kịch bản quá dài.');const p=JSON.parse(await f.text());
