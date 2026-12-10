@@ -5,6 +5,7 @@ const {importLegacyServices}=require('./db/import-legacy-services');
 const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
 const {serveBangtan}=require('./services/bangtan');
+const {importBangtan}=require('./services/bangtan-import');
 const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
 const DB_PATH=path.resolve(process.env.PORTAL_DB_PATH||path.join(DATA_DIR,'portal.sqlite'));
@@ -84,6 +85,13 @@ const server=http.createServer(async(req,res)=>{
     if(action)audit(user,action,pathname.split('/')[4]||result.body.id||null,'tt_req');
    }
    return send(res,result.status,result.body);
+  }
+  if(pathname==='/api/bangtan/import'&&req.method==='POST'){
+   const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});
+   if(!req.headers.origin||!csrf(req,user))return send(res,403,{error:'Request rejected.'});
+   const result=await importBangtan(req,path.join(DATA_DIR,'bangtan'));
+   audit(user,'bangtan.import',String(result.chapters),'bangtan');
+   return send(res,201,result);
   }
   if(pathname.startsWith('/api/'))return send(res,404,{error:'Not found.'});
   let requested;try{requested=decodeURIComponent(pathname)}catch{return send(res,400,'Bad request.','text/plain; charset=utf-8')}

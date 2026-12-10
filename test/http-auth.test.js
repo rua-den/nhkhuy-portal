@@ -21,6 +21,7 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   assert.equal(ready,true,'server did not become ready: '+logs);
   const denied=await fetch(base+'/api/admin/services');assert.equal(denied.status,401);
   const privateApi=await fetch(base+'/api/services');assert.equal(privateApi.status,401);
+  const importDenied=await fetch(base+'/api/bangtan/import',{method:'POST'});assert.equal(importDenied.status,401);
   const ttReqApiDenied=await fetch(base+'/api/tt-req/jobs');assert.equal(ttReqApiDenied.status,401);
   const ttReqPageDenied=await fetch(base+'/tt-req/',{redirect:'manual'});assert.equal(ttReqPageDenied.status,302);assert.equal(ttReqPageDenied.headers.get('location'),'/login.html');
   for(const route of ['/','/index.html','/app.js','/admin.html','/clip-studio','/clip-studio/','/clip-studio/plan.js','/clip-studio/score.ogg','/clip-studio/local.html','/clip-studio/gen-local-windows.zip','/clip-studio/packs/cung-trang.json','/clip-studio/album/gym-hook.webp','/bangtan/','/bangtan/chapters/CH001.html','/bangtan/art/CH001/CH001-01.webp']){const response=await fetch(base+route,{redirect:'manual'});assert.equal(response.status,302,route+' must be private');assert.equal(response.headers.get('location'),'/login.html')}
@@ -45,6 +46,10 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   for(const route of ['/bangtan/chapters/CH002.html','/bangtan/chapters/CH042.html','/bangtan/source/CH001.html','/bangtan/portal.sqlite']){
    const response=await fetch(base+route,{headers:{cookie}});assert.equal(response.status,404,route);
   }
+  const importPage=await fetch(base+'/bangtan-import.html',{headers:{cookie}});assert.equal(importPage.status,200);
+  const withoutOrigin=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,'x-csrf-token':session.csrfToken}});assert.equal(withoutOrigin.status,403);
+  const withoutToken=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base}});assert.equal(withoutToken.status,403);
+  const wrongType=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base,'x-csrf-token':session.csrfToken}});assert.equal(wrongType.status,415);
   const studioRedirect=await fetch(base+'/clip-studio',{headers:{cookie},redirect:'manual'});assert.equal(studioRedirect.status,302);assert.equal(studioRedirect.headers.get('location'),'/clip-studio/');
   const studio=await fetch(base+'/clip-studio/',{headers:{cookie}});assert.equal(studio.status,200);assert.match(await studio.text(),/Xưởng Clip/);
   assert.equal(studio.headers.get('cache-control'),'private, no-cache');
