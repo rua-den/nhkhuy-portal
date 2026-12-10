@@ -109,3 +109,15 @@ Wildcard DNS does not itself issue TLS certificates; Caddy obtains certificates 
 - [ ] v0.2 Caddy provisioner: generate managed fragment, validate, backup, reload, rollback
 - [x] v0.3 owner authentication API, session security, CSRF, audit log, login/admin UI (feature branch; CI pending)
 - [ ] v0.4 optional DNS provider integration and one-click service onboarding
+
+## Private Bangtan reader
+
+Home links to `/bangtan/`. Chapter pages, images and source require the existing
+owner session and are never cached by shared proxies. Do not commit the novel,
+images, or staging directories. Stage a verified snapshot outside Git with
+`python3 scripts/stage-bangtan.py <unpacked-novel> <new-snapshot-directory> <last-verified-chapter>`.
+Install the snapshot below `PORTAL_DATA_DIR/bangtan/` as the portal service user,
+then atomically point its `current` symlink to the new snapshot. Keep the prior
+snapshot for rollback. The website lists only included chapters; unshipped
+chapters stay unavailable. No new Caddy route, public bucket or credentials are
+needed. Until a snapshot is installed, this reader does not serve any content.
