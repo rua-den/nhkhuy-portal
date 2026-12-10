@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Clip Bangtan · NHKHUY Portal</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/bangtan-clips.css">
+<script defer src="/bangtan-clips.js"></script>
+</head>
+<body>
+<main class="terminal clip-page">
+<header class="clip-hero"><a href="/">← Về Portal</a><p class="clip-tag">BANGTAN / PHÒNG CHIẾU</p><h1>Clip Bangtan</h1>
+<p>Xem bản lồng tiếng theo chương. Mỗi chương có một clip.</p></header>
+<div class="clip-grid">
+<section class="clip-panel" aria-labelledby="watch-title">
+<h2 id="watch-title">Xem clip</h2>
+<p id="catalog-status" role="status">Đang tải danh sách…</p>
+<div id="watch-controls" hidden>
+<label for="clip-select">Chọn chương</label>
+<select id="clip-select"></select>
+<video id="clip-player" controls playsinline preload="metadata" width="1280" height="720" aria-label="Clip Bangtan"></video>
+</div>
+</section>
+<section class="clip-panel" aria-labelledby="upload-title">
+<h2 id="upload-title">Nạp clip</h2>
+<p>Chọn MP4 hoàn chỉnh, tối đa 80 MiB. Nạp lại chỉ thay clip của chương đó.</p>
+<form id="clip-upload">
+<label for="clip-chapter">Số chương</label>
+<input id="clip-chapter" type="number" min="1" max="212" step="1" inputmode="numeric" placeholder="1–212" required>
+<label for="clip-file">Tệp MP4</label>
+<input id="clip-file" type="file" accept=".mp4,video/mp4" required>
+<button type="submit">Nạp clip</button>
+</form>
+<p id="upload-status" role="status"></p>
+</section>
+</div>
+</main>
+</body>
+</html>

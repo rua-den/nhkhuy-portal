@@ -1,0 +1,16 @@
+.clip-page{max-width:1120px}
+.clip-hero{padding:1rem 0 1.4rem}
+.clip-hero h1{font-size:clamp(2.2rem,8vw,4.5rem);line-height:1.06;margin:.3rem 0}
+.clip-tag{font-size:.78rem;letter-spacing:.13em;margin:1.9rem 0 0}
+.clip-grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(250px,1fr);gap:1rem;align-items:start}
+.clip-panel{border:1px solid #53625b;border-radius:.75rem;padding:1rem;min-width:0;background:#0d1713}
+.clip-panel h2{margin:0 0 .65rem;font-size:1.15rem}
+.clip-panel p{line-height:1.5}
+.clip-panel form{display:grid;gap:.5rem}
+.clip-panel label{display:block}
+.clip-panel input,.clip-panel select,.clip-panel button{width:100%;min-height:42px;padding:.55rem;box-sizing:border-box;font:inherit;color:#f1f7f2;background:#111e18;border:1px solid #53625b;border-radius:.36rem}
+.clip-panel button{margin-top:.35rem;color:#b8f7d1;cursor:pointer}
+.clip-panel button:disabled{opacity:.55;cursor:wait}
+#clip-player{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:.45rem;margin-top:.8rem}
+#catalog-status[hidden],#watch-controls[hidden]{display:none}
+@media(max-width:720px){.clip-grid{grid-template-columns:minmax(0,1fr)}}

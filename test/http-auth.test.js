@@ -50,6 +50,58 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const withoutOrigin=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,'x-csrf-token':session.csrfToken}});assert.equal(withoutOrigin.status,403);
   const withoutToken=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base}});assert.equal(withoutToken.status,403);
   const wrongType=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base,'x-csrf-token':session.csrfToken}});assert.equal(wrongType.status,415);
+  // The clip catalog, upload and byte-range playback are independent of novel snapshots.
+  const clipApi=base+'/api/bangtan/clips',clipPage=base+'/bangtan-clips.html';
+  const oneClip=clipApi+'/CH001',media=base+'/bangtan/clips/CH001.mp4';
+  assert.equal((await fetch(clipApi)).status,401);
+  for(const url of [clipPage,media]){
+   const denied=await fetch(url,{redirect:'manual',headers:{range:'bytes=0-9'}});
+   assert.equal(denied.status,302);
+   assert.equal(denied.headers.get('location'),'/login.html');
+  }
+  assert.match(home,/href="\/bangtan-clips\.html"/);
+  const view=await fetch(clipPage,{headers:{cookie}});
+  assert.equal(view.headers.get('cache-control'),'private, no-store');
+  assert.match(await view.text(),/<video id="clip-player"/);
+  assert.deepEqual(await (await fetch(clipApi,{headers:{cookie}})).json(),{chapters:[]});
+  const atom=(type,data)=>{
+   const h=Buffer.alloc(8);h.writeUInt32BE(8+data.length);h.write(type,4);return Buffer.concat([h,Buffer.from(data)]);
+  };
+  const clip=(marker)=>Buffer.concat([atom('ftyp','isom\0\0\0\0'),atom('moov','test'),atom('mdat',marker)]);
+  const upload=clip('first test content');
+  const submit=(url,headers={},body=upload)=>fetch(url,{method:'PUT',headers:{'content-type':'video/mp4',...headers},body});
+  const allowed={cookie,origin:base,'x-csrf-token':session.csrfToken};
+  assert.equal((await submit(oneClip)).status,401);
+  assert.equal((await submit(oneClip,{cookie,origin:base})).status,403);
+  assert.equal((await submit(oneClip,{...allowed,origin:'https://attacker.invalid'})).status,403);
+  assert.equal((await submit(clipApi+'/CH213',allowed)).status,404);
+  assert.equal((await submit(oneClip,{...allowed,'content-type':'text/html'})).status,415);
+  assert.equal((await submit(oneClip,allowed,upload.subarray(0,-1))).status,400);
+  const saved=await submit(oneClip,allowed);
+  assert.equal(saved.status,201);assert.deepEqual(await saved.json(),{chapter:'CH001',bytes:upload.length,page:'/bangtan-clips.html#CH001'});
+  const full=await fetch(media,{headers:{cookie}});
+  assert.equal(full.headers.get('content-type'),'video/mp4');assert.equal(full.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(Buffer.from(await full.arrayBuffer()),upload);
+  for(const [range,start,end] of [['bytes=4-12',4,12],['bytes=-5',upload.length-5,upload.length-1],['bytes=8-',8,upload.length-1]]){
+   const part=await fetch(media,{headers:{cookie,range}});assert.equal(part.status,206);
+   assert.equal(part.headers.get('content-range'),'bytes '+start+'-'+end+'/'+upload.length);
+   assert.deepEqual(Buffer.from(await part.arrayBuffer()),upload.subarray(start,end+1));
+  }
+  const head=await fetch(media,{method:'HEAD',headers:{cookie}});
+  assert.equal(head.headers.get('content-length'),String(upload.length));assert.equal(head.headers.get('accept-ranges'),'bytes');
+  const outOfRange=await fetch(media,{headers:{cookie,range:'bytes=99999-'}});
+  assert.equal(outOfRange.status,416);assert.equal(outOfRange.headers.get('content-range'),'bytes */'+upload.length);
+  assert.equal((await submit(oneClip,allowed,Buffer.from('broken upload'))).status,400);
+  assert.deepEqual(Buffer.from(await (await fetch(media,{headers:{cookie}})).arrayBuffer()),upload);
+  const replacement=clip('updated');
+  assert.equal((await submit(oneClip,allowed,replacement)).status,201);
+  assert.equal((await submit(clipApi+'/CH212',allowed,clip('chapter not staged for reading'))).status,201);
+  assert.deepEqual(await (await fetch(clipApi,{headers:{cookie}})).json(),{chapters:['CH001','CH212']});
+  assert.deepEqual(Buffer.from(await (await fetch(media,{headers:{cookie}})).arrayBuffer()),replacement);
+  fs.renameSync(bangtan,bangtan+'-prev');
+  assert.equal((await fetch(media,{method:'HEAD',headers:{cookie}})).status,200);
+  fs.renameSync(bangtan+'-prev',bangtan);
+  assert.equal(await (await fetch(base+'/bangtan/chapters/CH001.html',{headers:{cookie}})).text(),'<h1>Chương 1</h1>');
   const studioRedirect=await fetch(base+'/clip-studio',{headers:{cookie},redirect:'manual'});assert.equal(studioRedirect.status,302);assert.equal(studioRedirect.headers.get('location'),'/clip-studio/');
   const studio=await fetch(base+'/clip-studio/',{headers:{cookie}});assert.equal(studio.status,200);assert.match(await studio.text(),/Xưởng Clip/);
   assert.equal(studio.headers.get('cache-control'),'private, no-cache');
