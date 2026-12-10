@@ -4,6 +4,7 @@ const {openDatabase}=require('./db/database');
 const {importLegacyServices}=require('./db/import-legacy-services');
 const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
+const {serveBangtan}=require('./services/bangtan');
 const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
 const DB_PATH=path.resolve(process.env.PORTAL_DB_PATH||path.join(DATA_DIR,'portal.sqlite'));
@@ -89,6 +90,7 @@ const server=http.createServer(async(req,res)=>{
   const currentUser=auth.userFor(req);
   if(!currentUser&& !['/login.html','/login.js','/styles.css'].includes(requested)){res.writeHead(302,{'location':'/login.html','cache-control':'no-store','referrer-policy':'no-referrer'});return res.end()}
   if(currentUser&&requested==='/login.html'){res.writeHead(302,{'location':'/','cache-control':'no-store','referrer-policy':'no-referrer'});return res.end()}
+  if(requested==='/bangtan'||requested.startsWith('/bangtan/'))return await serveBangtan(req,res,requested,{root:path.join(DATA_DIR,'bangtan','current'),send});
   if(requested==='/')requested='/index.html';
   if(requested==='/tt-req'||requested==='/tt-req/')requested='/tt-req/index.html';
   if(requested==='/clip-studio'){res.writeHead(302,{'location':'/clip-studio/','cache-control':'no-store'});return res.end()}
