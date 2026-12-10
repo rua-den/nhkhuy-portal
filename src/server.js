@@ -6,6 +6,7 @@ const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
 const {serveBangtan}=require('./services/bangtan');
 const {importBangtan}=require('./services/bangtan-import');
+const {putClip,listClips}=require('./services/bangtan-clips');
 const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
 const DB_PATH=path.resolve(process.env.PORTAL_DB_PATH||path.join(DATA_DIR,'portal.sqlite'));
@@ -86,6 +87,18 @@ const server=http.createServer(async(req,res)=>{
    }
    return send(res,result.status,result.body);
   }
+  if(pathname==='/api/bangtan/clips'&&req.method==='GET'){
+   if(!auth.userFor(req))return send(res,401,{error:'Authentication required.'});
+   return send(res,200,{chapters:await listClips(path.join(DATA_DIR,'bangtan'))});
+  }
+  const clipUpload=/^\/api\/bangtan\/clips\/(CH[0-9]{3})$/.exec(pathname);
+  if(clipUpload&&req.method==='PUT'){
+   const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});
+   if(!req.headers.origin||!csrf(req,user))return send(res,403,{error:'Request rejected.'});
+   const result=await putClip(req,path.join(DATA_DIR,'bangtan'),clipUpload[1]);
+   audit(user,'bangtan.clip.put',result.chapter,'bangtan');
+   return send(res,201,result);
+  }
   if(pathname==='/api/bangtan/import'&&req.method==='POST'){
    const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});
    if(!req.headers.origin||!csrf(req,user))return send(res,403,{error:'Request rejected.'});
@@ -104,7 +117,7 @@ const server=http.createServer(async(req,res)=>{
   if(requested==='/clip-studio'){res.writeHead(302,{'location':'/clip-studio/','cache-control':'no-store'});return res.end()}
   if(requested==='/clip-studio/')requested='/clip-studio/index.html';
   const file=path.resolve(PUBLIC,'.'+requested);if(file!==PUBLIC&&!file.startsWith(PUBLIC+path.sep))return send(res,403,'Forbidden.','text/plain; charset=utf-8');
-  fs.readFile(file,(error,data)=>{if(error)return send(res,404,'Not found.','text/plain; charset=utf-8');const ext=path.extname(file),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.json':'application/json; charset=utf-8','.ico':'image/x-icon','.woff':'font/woff','.ogg':'audio/ogg','.zip':'application/zip'},extra={'cache-control':ext==='.html'?'no-cache':'public, max-age=3600'};if(requested.startsWith('/clip-studio/'))extra['cache-control']='private, no-cache';if(requested==='/clip-studio/index.html')extra['permissions-policy']='camera=(), microphone=(self), geolocation=()';if(requested==='/video.html')extra['content-security-policy']="default-src 'self'; frame-src http: https:; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'";send(res,200,data,types[ext]||'application/octet-stream',extra)});
+  fs.readFile(file,(error,data)=>{if(error)return send(res,404,'Not found.','text/plain; charset=utf-8');const ext=path.extname(file),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.json':'application/json; charset=utf-8','.ico':'image/x-icon','.woff':'font/woff','.ogg':'audio/ogg','.zip':'application/zip'},extra={'cache-control':ext==='.html'?'no-cache':'public, max-age=3600'};if(requested.startsWith('/clip-studio/'))extra['cache-control']='private, no-cache';if(/^\/bangtan-clips\.(html|css|js)$/.test(requested)){extra['cache-control']='private, no-store';extra['x-robots-tag']='noindex, nofollow, noarchive';}if(requested==='/clip-studio/index.html')extra['permissions-policy']='camera=(), microphone=(self), geolocation=()';if(requested==='/video.html')extra['content-security-policy']="default-src 'self'; frame-src http: https:; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'";send(res,200,data,types[ext]||'application/octet-stream',extra)});
  }catch(error){if(res.headersSent){res.destroy();return}const status=Number.isInteger(error.status)?error.status:500;if(status===500)console.error('Request failed:',error.message);send(res,status,{error:status===500?'Internal server error.':error.message})}
 });
 server.headersTimeout=10_000;server.requestTimeout=30_000;server.keepAliveTimeout=5_000;
