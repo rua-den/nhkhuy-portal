@@ -121,3 +121,8 @@ then atomically point its `current` symlink to the new snapshot. Keep the prior
 snapshot for rollback. The website lists only included chapters; unshipped
 chapters stay unavailable. No new Caddy route, public bucket or credentials are
 needed. Until a snapshot is installed, this reader does not serve any content.
+
+The signed-in owner can also load a staged `bangtan-preview-v1` gzip package at
+`/bangtan-import.html`. The import is same-origin and CSRF-checked. A successful
+import activates the new snapshot as one operation, retaining the previous
+snapshot for rollback. Do not commit the package or submit it to CI.
