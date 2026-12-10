@@ -21,7 +21,8 @@ try:
         target=stage/name
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(src/name,target)
-    for name in ('assets/style.css','assets/reader.js'): copy(name)
+    for name in ('assets/style.css','assets/reader.js','assets/cover.png'):
+        if name!='assets/cover.png' or (src/name).is_file(): copy(name)
     rows=[]
     for i in range(1,a.last_chapter+1):
         ch=f'CH{i:03}'

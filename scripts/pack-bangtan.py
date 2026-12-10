@@ -13,6 +13,7 @@ n=len(chapters)
 if not 1<=n<=212 or [f.stem for f in chapters]!=[f'CH{i:03}' for i in range(1,n+1)]:
     p.error('expected a contiguous staged snapshot')
 paths=['index.html','assets/style.css','assets/reader.js']
+if (root/'assets/cover.png').is_file(): paths.append('assets/cover.png')
 for page in chapters:
     ch=page.stem
     paths.extend([f'chapters/{ch}.html',f'source/{ch}.md',f'art/{ch}.svg'])
