@@ -15,6 +15,7 @@ function validate(pack){
  const n=pack?.through;
  if(pack?.kind!=='bangtan-preview-v1'||!Number.isInteger(n)||n<1||n>212||!pack.files||Array.isArray(pack.files)||typeof pack.files!=='object')throw fail(400,'Gói truyện không hợp lệ.');
  const expected=['index.html',...Object.keys(ASSETS)];
+ if(Object.hasOwn(pack.files,'assets/cover.png'))expected.push('assets/cover.png');
  for(let i=1;i<=n;i++){
   const ch=chapter(i);
   expected.push('chapters/'+ch+'.html','source/'+ch+'.md','art/'+ch+'.svg',...Array.from({length:10},(_,j)=>'art/'+ch+'/'+ch+'-'+String(j+1).padStart(2,'0')+'.webp'));
@@ -27,6 +28,7 @@ function validate(pack){
   const bytes=Buffer.from(raw,'base64');
   if(!bytes.length||bytes.length>FILE_MAX||bytes.toString('base64')!==raw)throw fail(400,'Tệp không hợp lệ.');
   if(name in ASSETS && createHash('sha256').update(bytes).digest('hex')!==ASSETS[name])throw fail(400,'Không đúng bản tài nguyên của trình đọc.');
+  if(name==='assets/cover.png'&&(bytes.length<24||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'))throw fail(400,'Ảnh bìa PNG không hợp lệ.');
   if(name.endsWith('.webp')&&(bytes.length<12||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP'||bytes.readUInt32LE(4)!==bytes.length-8))throw fail(400,'Ảnh WebP không hợp lệ.');
   if(name.startsWith('chapters/')){
    const frames=[...onlyText(bytes).matchAll(/data-keyframe="(\d+)"/g)].map(x=>Number(x[1]));
