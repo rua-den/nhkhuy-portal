@@ -2,7 +2,8 @@
 const {createHash,randomUUID}=require('node:crypto');
 const fs=require('node:fs/promises'),path=require('node:path');
 const {gunzipSync}=require('node:zlib');
-const COMPRESSED_MAX=100*1024*1024, RAW_MAX=200*1024*1024, FILE_MAX=3*1024*1024;
+const COMPRESSED_MAX_MIB=120;
+const COMPRESSED_MAX=COMPRESSED_MAX_MIB*1024*1024, RAW_MAX=200*1024*1024, FILE_MAX=3*1024*1024;
 const ASSETS={
  'assets/reader.js':'c4f939db4dc625076bce9beaec7499d4f00230b366dfd52dabe3f3d42dde7201',
  'assets/style.css':'f9ee09f807197a7bdad748ead7f02d6d2d1252c5d8261be51c6e780b026d5a3f'
@@ -42,7 +43,8 @@ async function importBangtan(req,root){
  if(busy)throw fail(409,'Một gói đang được nạp.');
  if(req.headers['content-type']!=='application/gzip')throw fail(415,'Chọn tệp gói .gz.');
  const declared=Number(req.headers['content-length']);
- if(!Number.isSafeInteger(declared)||declared<=0||declared>COMPRESSED_MAX)throw fail(413,'Gói nạp vượt giới hạn hoặc thiếu kích thước.');
+ if(!Number.isSafeInteger(declared)||declared<=0)throw fail(413,'Không xác định được kích thước gói nạp.');
+ if(declared>COMPRESSED_MAX)throw fail(413,"Gói nạp vượt giới hạn "+COMPRESSED_MAX_MIB+" MiB.");
  busy=true;
  let stage=null,link=null;
  try{
