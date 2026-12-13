@@ -15,3 +15,22 @@ test('import rejects invalid packs before any publication',async()=>{
   assert.deepEqual(await fs.readdir(d),[]);
  }finally{await fs.rm(d,{recursive:true,force:true})}
 });
+
+test('admit full-story size and retain the bounded compressed upload limit',async()=>{
+ const d=await fs.mkdtemp(path.join(os.tmpdir(),'bangtan-limit-'));
+ const mib=1024*1024;
+ const declaredRequest=size=>{
+  const r=Readable.from([Buffer.from('incomplete test payload')]);
+  r.headers={'content-type':'application/gzip','content-length':String(size)};
+  return r;
+ };
+ try{
+  // Still reject truncation; these now reach the upload body check.
+  for(const size of [106*mib,120*mib]){
+   await assert.rejects(importBangtan(declaredRequest(size),d),{status:400,message:'Gói nạp chưa đủ dữ liệu.'});
+  }
+  await assert.rejects(importBangtan(declaredRequest(120*mib+1),d),{status:413,message:'Gói nạp vượt giới hạn 120 MiB.'});
+  await assert.rejects(importBangtan(declaredRequest(0),d),{status:413});
+  assert.deepEqual(await fs.readdir(d),[]);
+ }finally{await fs.rm(d,{recursive:true,force:true})}
+});
