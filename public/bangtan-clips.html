@@ -34,6 +34,21 @@
 <button type="submit">Nạp clip</button>
 </form>
 <p id="upload-status" role="status"></p>
+<hr>
+<h2>Nạp hàng loạt, tiếp tục được</h2>
+<p>Chọn nhiều MP4 tên Bangtan-CH003-… hoặc CH003.mp4. Chương đã có được bỏ qua, không thay clip cũ. Mỗi phần tối đa 2 MiB.</p>
+<form id="clip-batch">
+<label for="batch-files">Các clip MP4</label>
+<input id="batch-files" type="file" accept=".mp4,video/mp4" multiple required>
+<label class="clip-autoplay" for="batch-restart"><input id="batch-restart" type="checkbox"> Bắt đầu lại phần nạp dở nếu đã chọn tệp khác</label>
+<button type="submit">Nạp các chương chưa có</button>
+<button type="button" id="batch-pause" disabled>Tạm dừng sau phần hiện tại</button>
+</form>
+<progress id="batch-progress" value="0" max="1" aria-label="Tiến độ nạp chương"></progress>
+<p id="batch-status" role="status">Chọn lại cùng tệp sau khi mất mạng hoặc đăng nhập lại để tiếp tục.</p>
+<p id="batch-storage" role="status"></p>
+<details><summary>Dọn phần nạp dở</summary><p>Chỉ xóa dữ liệu nạp tạm; không ảnh hưởng clip đã có.</p>
+<button type="button" id="batch-cancel">Xóa phần nạp dở của số chương đã nhập bên trên</button></details>
 </section>
 </div>
 </main>
