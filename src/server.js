@@ -6,7 +6,7 @@ const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
 const {serveBangtan}=require('./services/bangtan');
 const {importBangtan}=require('./services/bangtan-import');
-const {putClip,listClips}=require('./services/bangtan-clips');
+const {putClip,listClips,resumeClip,appendClip,cancelClip,clipStorage}=require('./services/bangtan-clips');
 const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
 const DB_PATH=path.resolve(process.env.PORTAL_DB_PATH||path.join(DATA_DIR,'portal.sqlite'));
@@ -90,6 +90,20 @@ const server=http.createServer(async(req,res)=>{
   if(pathname==='/api/bangtan/clips'&&req.method==='GET'){
    if(!auth.userFor(req))return send(res,401,{error:'Authentication required.'});
    return send(res,200,{chapters:await listClips(path.join(DATA_DIR,'bangtan'))});
+  }
+  if(pathname==='/api/bangtan/clips/storage'&&req.method==='GET'){
+   if(!auth.userFor(req))return send(res,401,{error:'Authentication required.'});
+   if(!sameOrigin(req))return send(res,403,{error:'Request rejected.'});
+   return send(res,200,await clipStorage(path.join(DATA_DIR,'bangtan')));
+  }
+  const clipResume=/^\/api\/bangtan\/clips\/(CH[0-9]{3})\/resume$/.exec(pathname);
+  if(clipResume&&['POST','PUT','DELETE'].includes(req.method)){
+   const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});
+   if(!req.headers.origin||!csrf(req,user))return send(res,403,{error:'Request rejected.'});
+   const root=path.join(DATA_DIR,'bangtan'),id=clipResume[1];
+   const result=req.method==='POST'?await resumeClip(root,id,await body(req)):req.method==='PUT'?await appendClip(req,root,id):await cancelClip(root,id);
+   if(result.state==='complete')audit(user,'bangtan.clip.put',result.chapter,'bangtan');
+   return send(res,result.state==='complete'?201:200,result);
   }
   const clipUpload=/^\/api\/bangtan\/clips\/(CH[0-9]{3})$/.exec(pathname);
   if(clipUpload&&req.method==='PUT'){
