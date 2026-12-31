@@ -50,6 +50,17 @@ test('HTTP auth flow protects admin APIs and enforces CSRF',async t=>{
   const withoutOrigin=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,'x-csrf-token':session.csrfToken}});assert.equal(withoutOrigin.status,403);
   const withoutToken=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base}});assert.equal(withoutToken.status,403);
   const wrongType=await fetch(base+'/api/bangtan/import',{method:'POST',headers:{cookie,origin:base,'x-csrf-token':session.csrfToken}});assert.equal(wrongType.status,415);
+  const novelResume=base+'/api/bangtan/import/resume';
+  for(const method of ['POST','PUT','DELETE']){
+   assert.equal((await fetch(novelResume,{method})).status,401);
+   assert.equal((await fetch(novelResume,{method,headers:{cookie,origin:base}})).status,403);
+  }
+  const novelHeaders={cookie,origin:base,'x-csrf-token':session.csrfToken,'content-type':'application/json'};
+  const invalidNovel=await fetch(novelResume,{method:'POST',headers:novelHeaders,body:JSON.stringify({size:1,sha256:'a'.repeat(64)})});
+  assert.equal(invalidNovel.status,200);
+  assert.equal((await invalidNovel.json()).offset,0);
+  assert.equal((await fetch(base+'/bangtan/.novel-partial/upload.json',{headers:{cookie}})).status,404);
+  assert.equal((await fetch(novelResume,{method:'DELETE',headers:novelHeaders})).status,200);
   // The clip catalog, upload and byte-range playback are independent of novel snapshots.
   const clipApi=base+'/api/bangtan/clips',clipPage=base+'/bangtan-clips.html';
   const oneClip=clipApi+'/CH001',media=base+'/bangtan/clips/CH001.mp4';

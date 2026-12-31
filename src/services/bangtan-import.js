@@ -39,7 +39,7 @@ function validate(pack){
  }
  return {n,files};
 }
-async function importBangtan(req,root){
+async function importBangtan(req,root,sha256=null){
  if(busy)throw fail(409,'Một gói đang được nạp.');
  if(req.headers['content-type']!=='application/gzip')throw fail(415,'Chọn tệp gói .gz.');
  const declared=Number(req.headers['content-length']);
@@ -72,7 +72,7 @@ async function importBangtan(req,root){
    await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
    await fs.writeFile(file,bytes,{flag:'wx',mode:0o600});
   }
-  await fs.writeFile(path.join(stage,'.import.json'),JSON.stringify({through:checked.n}),{flag:'wx',mode:0o600});
+  await fs.writeFile(path.join(stage,'.import.json'),JSON.stringify({through:checked.n,...(sha256?{sha256}:{})}),{flag:'wx',mode:0o600});
   link=path.join(root,'.current-'+randomUUID());
   await fs.symlink(path.basename(stage),link,'dir');
   await fs.rename(link,live);
@@ -86,4 +86,86 @@ async function importBangtan(req,root){
   try{if(link)await fs.rm(link,{force:true});if(stage)await fs.rm(stage,{recursive:true,force:true});}finally{busy=false;}
  }
 }
-module.exports={importBangtan};
+// Bounded, owner-authenticated transport for the same atomic importer.
+// One partial archive at a time; the live snapshot is never served from it.
+const CHUNK=2*1024*1024;
+const {createReadStream}=require('node:fs');
+const {constants}=require('node:fs');
+let transferBusy=false;
+async function transfer(fn){
+ if(transferBusy)throw fail(409,'Đang nạp phần khác. Thử lại.');
+ transferBusy=true;try{return await fn();}finally{transferBusy=false;}
+}
+function transferPaths(root){
+ const dir=path.join(root,'.novel-partial');
+ return {dir,meta:path.join(dir,'upload.json'),part:path.join(dir,'upload.part')};
+}
+function identity(size,sha256){
+ if(!Number.isSafeInteger(size)||size<1||size>COMPRESSED_MAX)throw fail(413,'Gói nạp vượt giới hạn hoặc kích thước không hợp lệ.');
+ if(typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw fail(400,'SHA-256 không hợp lệ.');
+}
+async function metadata(p){
+ try{const f=await fs.open(p.meta,constants.O_RDONLY|constants.O_NOFOLLOW);try{
+  const st=await f.stat();if(!st.isFile()||st.size>1024)throw fail(409,'Dữ liệu nạp tạm không hợp lệ.');
+  return JSON.parse(await f.readFile('utf8'));
+ }finally{await f.close();}}catch(e){if(e.code==='ENOENT')return null;throw e;}
+}
+async function offsetOf(p){
+ try{const f=await fs.open(p.part,constants.O_RDONLY|constants.O_NOFOLLOW);try{const st=await f.stat();if(!st.isFile())throw fail(409,'Dữ liệu nạp tạm không hợp lệ.');return st.size;}finally{await f.close();}}catch(e){if(e.code==='ENOENT')return 0;throw e;}
+}
+async function clear(p){await fs.rm(p.part,{force:true});await fs.rm(p.meta,{force:true});}
+async function space(p,remaining){
+ const st=await fs.statfs(p.dir,{bigint:true});
+ if(st.bavail*st.bsize<BigInt(remaining)+BigInt(RAW_MAX+32*1024*1024))throw fail(507,'Kho không đủ dung lượng để nạp và xuất bản an toàn.');
+}
+async function receipt(root,hash){
+ if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))return null;
+ try{const r=JSON.parse(await fs.readFile(path.join(root,'current','.import.json'),'utf8'));
+  if(r.sha256===hash)return {state:'complete',chapters:r.through,images:r.through*10,sha256:hash};
+ }catch(e){if(e.code!=='ENOENT')throw e;}return null;
+}
+async function finish(root,p,m,offset){
+ if(offset!==m.size)return {state:'partial',offset,size:m.size,chunkSize:CHUNK};
+ const f=await fs.open(p.part,constants.O_RDONLY|constants.O_NOFOLLOW);let digest;
+ try{const hash=createHash('sha256');for await(const chunk of f.createReadStream({autoClose:false}))hash.update(chunk);digest=hash.digest('hex');}finally{await f.close();}
+ if(digest!==m.sha256){await clear(p);throw fail(400,'SHA-256 không khớp. Nạp lại gói.');}
+ try{
+  const stream=createReadStream(p.part,{flags:constants.O_RDONLY|constants.O_NOFOLLOW});
+  stream.headers={'content-type':'application/gzip','content-length':String(m.size)};
+  const result=await importBangtan(stream,root,m.sha256);
+  await clear(p);return {state:'complete',...result,sha256:m.sha256};
+ }catch(e){if(e.status===400||e.status===413)await clear(p);throw e;}
+}
+async function resumeNovel(root,input){
+ return transfer(async()=>{
+  const {size,sha256}=input;identity(size,sha256);const p=transferPaths(root);
+  const done=await receipt(root,sha256);if(done){const m=await metadata(p);if(m?.sha256===sha256)await clear(p);return done;}
+  await fs.mkdir(p.dir,{recursive:true,mode:0o700});let m=await metadata(p);
+  if(m&&(m.size!==size||m.sha256!==sha256)){if(input.restart!==true)throw fail(409,'Có gói nạp dở khác. Chọn lại đúng gói hoặc bắt đầu lại.');await clear(p);m=null;}
+  if(!m){await space(p,size);await fs.rm(p.part,{force:true});const tmp=path.join(p.dir,'.meta-'+randomUUID());
+   try{await fs.writeFile(tmp,JSON.stringify({size,sha256}),{flag:'wx',mode:0o600});await fs.rename(tmp,p.meta);}finally{await fs.rm(tmp,{force:true});}m={size,sha256};}
+  const offset=await offsetOf(p);if(offset>size)throw fail(409,'Dữ liệu nạp tạm vượt giới hạn. Hủy gói tạm rồi thử lại.');
+  await space(p,size-offset);return finish(root,p,m,offset);
+ });
+}
+async function appendNovel(req,root){
+ return transfer(async()=>{
+  const p=transferPaths(root),hash=req.headers['upload-sha256'],done=await receipt(root,hash);
+  if(done)return done;
+  if(req.headers['content-type']!=='application/octet-stream')throw fail(415,'Chọn kiểu dữ liệu nạp theo phần.');
+  const n=Number(req.headers['content-length']),offset=Number(req.headers['upload-offset']);
+  if(!Number.isSafeInteger(n)||n<1||n>CHUNK)throw fail(413,'Mỗi phần tối đa 2 MiB.');
+  if(req.headers['upload-offset']===undefined||!Number.isSafeInteger(offset)||offset<0)throw fail(400,'Vị trí nạp không hợp lệ.');
+  const m=await metadata(p);if(!m||m.sha256!==hash)throw fail(409,'Phiên nạp không khớp. Đồng bộ lại.');
+  identity(m.size,m.sha256);const current=await offsetOf(p);
+  if(current!==offset||n>m.size-current)throw fail(409,'Vị trí nạp đã thay đổi. Đồng bộ lại.');
+  await space(p,m.size-current);let bytes=0;const chunks=[];
+  for await(const chunk of req){bytes+=chunk.length;if(bytes>n)throw fail(400,'Phần nạp vượt kích thước.');chunks.push(chunk);}
+  if(bytes!==n)throw fail(400,'Phần nạp chưa đủ dữ liệu.');
+  const file=await fs.open(p.part,constants.O_WRONLY|constants.O_CREAT|constants.O_APPEND|constants.O_NOFOLLOW,0o600);
+  try{await file.writeFile(Buffer.concat(chunks,bytes));await file.sync();}finally{await file.close();}
+  return finish(root,p,m,current+bytes);
+ });
+}
+async function cancelNovel(root){return transfer(async()=>{await clear(transferPaths(root));return {state:'cancelled'};});}
+module.exports={importBangtan,resumeNovel,appendNovel,cancelNovel};
