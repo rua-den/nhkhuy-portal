@@ -5,7 +5,7 @@ const {importLegacyServices}=require('./db/import-legacy-services');
 const {createAuth}=require('./auth/service');
 const {createTtReq}=require('./tt-req/service');
 const {serveBangtan}=require('./services/bangtan');
-const {importBangtan}=require('./services/bangtan-import');
+const {importBangtan,resumeNovel,appendNovel,cancelNovel}=require('./services/bangtan-import');
 const {putClip,listClips,resumeClip,appendClip,cancelClip,clipStorage}=require('./services/bangtan-clips');
 const {configuredPlayroomService,withOptionalPlayroom}=require('./services/playroom');
 const ROOT=path.resolve(__dirname,'..'),DATA_DIR=path.resolve(process.env.PORTAL_DATA_DIR||path.join(ROOT,'data'));
@@ -112,6 +112,14 @@ const server=http.createServer(async(req,res)=>{
    const result=await putClip(req,path.join(DATA_DIR,'bangtan'),clipUpload[1]);
    audit(user,'bangtan.clip.put',result.chapter,'bangtan');
    return send(res,201,result);
+  }
+  if(pathname==='/api/bangtan/import/resume'&&['POST','PUT','DELETE'].includes(req.method)){
+   const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});
+   if(!req.headers.origin||!csrf(req,user))return send(res,403,{error:'Request rejected.'});
+   const root=path.join(DATA_DIR,'bangtan');
+   const result=req.method==='POST'?await resumeNovel(root,await body(req)):req.method==='PUT'?await appendNovel(req,root):await cancelNovel(root);
+   if(result.state==='complete')audit(user,'bangtan.import',String(result.chapters),'bangtan');
+   return send(res,result.state==='complete'?201:200,result);
   }
   if(pathname==='/api/bangtan/import'&&req.method==='POST'){
    const user=auth.userFor(req);if(!user)return send(res,401,{error:'Authentication required.'});

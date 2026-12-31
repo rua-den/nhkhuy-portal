@@ -2,5 +2,5 @@
 <title>Nạp truyện Bangtan</title><link rel="stylesheet" href="/styles.css"><script defer src="/bangtan-import.js"></script></head>
 <body><main class="terminal"><p><a href="/bangtan/">Về trang đọc</a></p><h1>Nạp gói Bangtan</h1>
 <p>Gói mới thay thế bản đang đọc. Chỉ tài khoản chủ portal mới xem được.</p>
-<form id="import"><p><label for="pack">Gói chương đã kiểm (.gz)</label></p><p><input id="pack" type="file" accept=".gz,application/gzip" required></p><button type="submit">Nạp truyện</button></form>
+<form id="import"><p><label for="pack">Gói chương đã kiểm (.gz)</label></p><p><input id="pack" type="file" accept=".gz,application/gzip" required></p><label><input type="checkbox" id="restart"> Bắt đầu lại nếu gói đang nạp dở khác</label><p><button type="submit">Nạp truyện</button> <button type="button" id="pause" disabled>Tạm dừng</button> <button type="button" id="cancel">Hủy phần nạp dở</button></p></form><progress id="progress" value="0" max="1" aria-label="Tiến độ nạp gói"></progress><p>Chọn lại cùng gói nếu mất mạng hoặc hết phiên. Gói chỉ thay bản đang đọc sau khi đủ dữ liệu và kiểm tra SHA-256.</p>
 <p id="status" role="status"></p></main></body></html>
